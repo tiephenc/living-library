@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// The Living Library : chaque lecteur n'accède qu'à sa propre bibliothèque.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pour réserver l'application à votre seul compte, remplacez la ligne `return true;`
+    // par : return request.auth.uid in ['VOTRE_UID'];
+    function invited() {
+      return true;
+    }
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid && invited();
+    }
+
+    // ── Outils de validation ──
+    function d() { return request.resource.data; }
+    function text(f, max) { return d()[f] is string && d()[f].size() <= max; }
+    function optText(f, max) { return d()[f] == null || text(f, max); }
+    function optNum(f, min, max) { return d()[f] == null || (d()[f] is number && d()[f] >= min && d()[f] <= max); }
+    function optRating(f) { return d()[f] == null || (d()[f] is number && d()[f] >= 0.5 && d()[f] <= 5 && d()[f] * 2 == int(d()[f] * 2)); }
+    function strings(f, max) { return d()[f] is list && d()[f].size() <= max; }
+    function meta() { return ['rev', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'applied', 'log']; }
+
+    // Version strictement croissante et heure du serveur : une écriture périmée est refusée.
+    function versioned() {
+      return d().rev is int && d().updatedAt == request.time && d().deleted is bool
+        && d().createdAt is number && d().updatedBy is string && d().updatedBy.size() <= 60
+        && d().applied is list && d().applied.size() <= 12
+        && (resource == null ? d().rev == 1 : d().rev == resource.data.rev + 1);
+    }
+    function tombstone() {
+      return d().deleted == true && d().keys().hasOnly(['rev', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'applied']);
+    }
+    function only(fields) { return d().keys().hasOnly(fields.concat(meta())) && d().keys().hasAll(fields); }
+
+    function validBook() {
+      return only(['title', 'subtitle', 'authors', 'publisher', 'publishedDate', 'pageCount', 'isbn', 'language', 'genres', 'series',
+          'description', 'status', 'favorite', 'rating', 'tags', 'collectionIds', 'owned', 'format', 'height', 'width', 'thickness',
+          'spineColor', 'orientation', 'coverId', 'coverBytes', 'remoteCover', 'remoteCoverSource', 'trashedAt'])
+        && text('title', 500) && d().title.size() > 0 && optText('subtitle', 500) && strings('authors', 30)
+        && optText('publisher', 300) && optText('publishedDate', 40) && optNum('pageCount', 1, 50000) && optText('isbn', 13)
+        && optText('language', 12) && strings('genres', 40) && optText('series', 300) && optText('description', 20000)
+        && d().status in ['to-read', 'reading', 'read', 'paused', 'abandoned'] && d().favorite is bool && optRating('rating')
+        && strings('tags', 60) && strings('collectionIds', 100) && d().owned is bool
+        && d().format in ['poche', 'broche', 'grand', 'relie', 'manga', 'beau']
+        && optNum('height', 50, 600) && optNum('width', 40, 600) && optNum('thickness', 1, 200)
+        && d().spineColor.matches('^#[0-9a-f]{6}$') && d().orientation in ['spine', 'face', 'flat']
+        && optText('coverId', 40) && optNum('coverBytes', 0, 500000) && optText('remoteCover', 1000) && optText('remoteCoverSource', 100)
+        && optNum('trashedAt', 0, 99999999999999);
+    }
+    function validSession() {
+      return only(['bookId', 'startDate', 'endDate', 'state', 'rating', 'thoughts'])
+        && text('bookId', 40) && optText('startDate', 10) && optText('endDate', 10)
+        && d().state in ['reading', 'finished', 'paused', 'abandoned'] && optRating('rating') && optText('thoughts', 100000);
+    }
+    function validReview() {
+      return only(['bookId', 'sessionId', 'title', 'text', 'date', 'rating', 'tags', 'hidden'])
+        && text('bookId', 40) && optText('sessionId', 40) && optText('title', 300) && text('text', 200000) && text('date', 10)
+        && optRating('rating') && strings('tags', 60) && d().hidden is bool;
+    }
+    function validNote() {
+      return only(['bookId', 'kind', 'text', 'page', 'date', 'tags'])
+        && text('bookId', 40) && d().kind in ['note', 'reflection', 'annotation', 'observation', 'idea', 'reference']
+        && text('text', 200000) && optText('page', 40) && text('date', 10) && strings('tags', 60);
+    }
+    function validQuote() {
+      return only(['bookId', 'text', 'page', 'date', 'tags', 'comment'])
+        && text('bookId', 40) && text('text', 50000) && optText('page', 40) && text('date', 10) && strings('tags', 60) && optText('comment', 50000);
+    }
+    function validList() {
+      return only(['name', 'description', 'kind', 'bookIds', 'rules', 'coverBookId', 'visibility'])
+        && text('name', 200) && d().name.size() > 0 && optText('description', 5000) && d().kind in ['manual', 'smart']
+        && strings('bookIds', 5000) && (d().rules == null || d().rules is map) && optText('coverBookId', 40)
+        && d().visibility in ['home', 'normal', 'hidden'];
+    }
+    function validCollection() {
+      return only(['name', 'description', 'color', 'plant'])
+        && text('name', 200) && d().name.size() > 0 && optText('description', 5000) && d().color.matches('^#[0-9a-f]{6}$') && d().plant is int;
+    }
+    function validConflict() {
+      return only(['coll', 'entityId', 'field', 'label', 'mine', 'theirs', 'mineBy', 'theirsBy'])
+        && text('coll', 40) && text('entityId', 40) && text('field', 40) && text('label', 200) && text('mineBy', 60) && text('theirsBy', 60);
+    }
+    function validPreferences() {
+      return d().keys().hasOnly(['displayName', 'theme', 'motion', 'libraryView', 'librarySort', 'libraryDir', 'shelfGroup',
+          'yearlyGoal', 'googleApiKey'].concat(meta()));
+    }
+    // Les règles Storage n'existent pas ici : la taille des images est contrôlée par Firestore lui-même.
+    function validImage(max) {
+      return d().keys().hasOnly(['bookId', 'mime', 'width', 'height', 'size', 'bytes', 'createdAt'])
+        && text('bookId', 40) && d().mime in ['image/webp', 'image/jpeg'] && d().width is int && d().height is int
+        && d().bytes is bytes && d().bytes.size() > 0 && d().bytes.size() <= max && d().size == d().bytes.size()
+        && d().createdAt == request.time;
+    }
+
+    match /users/{uid} {
+      match /books/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validBook());
+      }
+      match /readingSessions/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validSession());
+      }
+      match /reviews/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validReview());
+      }
+      match /notes/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validNote());
+      }
+      match /quotes/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validQuote());
+      }
+      match /lists/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validList());
+      }
+      match /collections/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validCollection());
+      }
+      match /conflicts/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validConflict());
+      }
+      match /preferences/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && id == 'main' && versioned() && validPreferences();
+      }
+      match /coverAssets/{id} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && validImage(400 * 1024);
+      }
+      match /coverThumbs/{id} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && validImage(48 * 1024);
+      }
+      // Aucune autre collection n'est accessible. Les documents se marquent « supprimés » au lieu de disparaître,
+      // pour que tous les appareils apprennent la suppression.
+    }
+  }
+}

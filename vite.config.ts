@@ -29,7 +29,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3_000_000,
         runtimeCaching: [{
           // Couvertures des catalogues déjà vues : gardées par le navigateur, jamais envoyées à Firestore.
-          urlPattern: ({ url }) => /(^|\.)covers\.openlibrary\.org$|^books\.google\./.test(url.hostname),
+          // Seulement les balises <img> : une copie de couverture (fetch) a besoin d'une réponse lisible, pas de celle du cache.
+          urlPattern: ({ url, request }) => request.destination === "image" && (/(^|\.)covers\.openlibrary\.org$|^books\.google\./.test(url.hostname) || (url.hostname === "inventaire.io" && url.pathname.startsWith("/img/"))),
           handler: "CacheFirst",
           options: { cacheName: "couvertures-catalogues", expiration: { maxEntries: 300, maxAgeSeconds: 90 * 86400, purgeOnQuotaError: true }, cacheableResponse: { statuses: [0, 200] } },
         }],

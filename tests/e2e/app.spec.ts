@@ -13,6 +13,8 @@ const open = async (browser: Parameters<typeof device>[0]) => {
 async function catalogs(page: Page, options: { googleDown?: boolean } = {}) {
   await page.route(/openlibrary\.org\/search\.json/, (r) => r.fulfill({ json: { docs: [{ key: "/works/OL1W", title: "L’Étranger", author_name: ["Albert Camus"], first_publish_year: 1942, number_of_pages_median: 185, language: ["fre"], editions: { docs: [{ title: "L’Étranger", isbn: [ISBN], publisher: ["Gallimard"], publish_date: ["1971"], language: ["fre"] }] } }] } }));
   await page.route(/openlibrary\.org\/works/, (r) => r.fulfill({ json: { description: "Un homme, un soleil." } }));
+  await page.route(/catalogue\.bnf\.fr/, (r) => r.fulfill({ contentType: "text/xml", body: "<srw/>" }));
+  await page.route(/inventaire\.io/, (r) => r.fulfill({ json: { entities: {}, results: [] } }));
   await page.route(/googleapis\.com\/books/, (r) => (options.googleDown ? r.fulfill({ status: 429, body: "{}" }) : r.fulfill({ json: { items: [] } })));
 }
 /** Dessine un vrai code EAN-13. */
@@ -63,9 +65,43 @@ test("ajout par ISBN, catalogue en panne partielle, doublon reconnu, description
   await expect(page.getByRole("button", { name: "Déjà là" })).toBeVisible();
 });
 
+test("couverture et infos : copie à l'ajout, puis fiche existante complétée", async ({ browser }) => {
+  const { page } = await open(browser);
+  await catalogs(page);
+  const image = await page.evaluate(() => { const c = Object.assign(document.createElement("canvas"), { width: 300, height: 460 }), g = c.getContext("2d")!; g.fillStyle = "#a03020"; g.fillRect(0, 0, 300, 460); return c.toDataURL("image/png").split(",")[1]!; });
+  const uri = `isbn:${ISBN}`;
+  await page.route(/inventaire\.io\/api\/entities/, (r) => r.fulfill({ json: { entities: { "inv:1": { type: "edition", labels: { fromclaims: "L’Étranger" }, claims: { "wdt:P1104": [192] }, image: { url: "/img/entities/abc" } } }, redirects: { [uri]: "inv:1" } } }));
+  await page.route(/inventaire\.io\/img/, (r) => r.fulfill({ contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(image, "base64") }));
+  const covers = async () => (await table<{ title: string; coverId: string | null }>(page, "books")).find((b) => b.title === "L’Étranger")?.coverId ?? null;
+
+  // Une fiche écrite à la main, sans rien d'autre que son titre.
+  await addManual(page, "L’Étranger", "Albert Camus");
+  await openBook(page, "L’Étranger");
+  await page.getByRole("button", { name: /Compléter la fiche/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Compléter la fiche" });
+  await expect(sheet.getByLabel("Titre, auteur ou ISBN")).toHaveValue("L’Étranger Albert Camus");
+  await sheet.getByRole("button", { name: "Voir L’Étranger" }).click();
+  await sheet.getByRole("button", { name: "Choisir ce livre" }).click();
+  await expect(sheet.getByRole("checkbox", { name: /Couverture/ })).toBeChecked();
+  await expect(sheet.getByRole("checkbox", { name: /Éditeur/ })).toBeChecked();
+  await sheet.getByRole("button", { name: "Reprendre la sélection" }).click();
+  await expect(page.getByLabel("Éditeur")).toHaveValue("Gallimard");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await covers()).not.toBeNull();
+  expect((await table(page, "books"))[0]).toMatchObject({ isbn: ISBN, publisher: "Gallimard", pageCount: 185, description: "Un homme, un soleil." });
+
+  // Le même livre, ajouté en un geste : la couverture suit toute seule.
+  await page.getByRole("button", { name: "Mettre à la corbeille" }).click();
+  await page.getByRole("button", { name: "Ajouter un livre" }).first().click();
+  await page.getByLabel("Titre, auteur ou ISBN").fill(ISBN);
+  await page.getByRole("button", { name: "Ajouter L’Étranger" }).click();
+  await expect.poll(async () => (await table<{ trashedAt: number | null; coverId: string | null }>(page, "books")).find((b) => !b.trashedAt)?.coverId ?? null).not.toBeNull();
+});
+
 test("tous les catalogues muets : message clair et saisie manuelle", async ({ browser }) => {
   const { page } = await open(browser);
-  await page.route(/openlibrary\.org|googleapis\.com\/books/, (r) => r.abort());
+  await page.route(/openlibrary\.org|googleapis\.com\/books|catalogue\.bnf\.fr|inventaire\.io/, (r) => r.abort());
   await page.getByRole("button", { name: "Ajouter un livre" }).first().click();
   await page.getByLabel("Titre, auteur ou ISBN").fill("Livre introuvable");
   await expect(page.getByRole("alert")).toContainText("Aucun catalogue ne répond");

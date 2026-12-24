@@ -39,8 +39,8 @@ export default function Settings() {
       <Trash />
       <section>
         <h2>Catalogues</h2>
-        <p className="hint">Les recherches interrogent Open Library et Google Books. Seuls les mots cherchés leur sont transmis. Merci à <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> pour ses fiches et ses couvertures.</p>
-        <Field label="Clé Google Books (facultative)" hint="Google limite souvent les recherches anonymes. Une clé de l’API Books, gratuite et sans carte bancaire, lève cette limite. Elle est exclue des sauvegardes."><AutoText multiline={false} autoComplete="off" spellCheck={false} value={prefs.googleApiKey ?? ""} onSave={(t) => savePrefs({ googleApiKey: t.trim() || null })} /></Field>
+        <p className="hint">Les recherches interrogent Open Library, la BnF, Google Books et Inventaire. Seuls les mots cherchés leur sont transmis. Merci à <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> et à <a href="https://inventaire.io" target="_blank" rel="noreferrer">Inventaire</a> pour leurs couvertures. Les images de ces deux catalogues sont copiées dans votre bibliothèque ; celles de Google restent chez Google.</p>
+        <Field label="Clé Google Books (facultative)" hint="L’application a déjà la sienne. Laissez ce champ vide, sauf pour utiliser votre propre clé de l’API Books. Elle est exclue des sauvegardes."><AutoText multiline={false} autoComplete="off" spellCheck={false} value={prefs.googleApiKey ?? ""} onSave={(t) => savePrefs({ googleApiKey: t.trim() || null })} /></Field>
       </section>
       <Account />
     </div>

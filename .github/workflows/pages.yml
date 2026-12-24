@@ -18,20 +18,32 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Vérifier que Firebase est configuré
+        env:
+          CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
+        run: |
+          if [ -z "$CONFIG" ]; then
+            echo "::error::La variable VITE_FIREBASE_CONFIG manque (Settings > Secrets and variables > Actions > Variables). Rien n'a été publié, le site actuel reste en place."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install
-      - run: npx vitest run
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - id: pages
         uses: actions/configure-pages@v5
-      - run: node scripts/build-pages.mjs
+      - run: npm run build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
+      - run: npm run check:free
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

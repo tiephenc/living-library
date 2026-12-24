@@ -1,7 +1,12 @@
 node_modules/
-.next/
-out/
+dist/
+dist-e2e/
 .env
-.shots/
-next-env.d.ts
-*.tsbuildinfo
+.env.local
+.env.*.local
+*-debug.log
+test-results/
+playwright-report/
+.firebase/
+*service-account*.json
+*serviceAccount*.json

@@ -1,0 +1,11 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "coverAssets", "fieldPath": "bytes", "indexes": [] },
+    { "collectionGroup": "coverThumbs", "fieldPath": "bytes", "indexes": [] },
+    { "collectionGroup": "notes", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "reviews", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "quotes", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "books", "fieldPath": "description", "indexes": [] }
+  ]
+}

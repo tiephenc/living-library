@@ -1,85 +1,126 @@
 # The Living Library
 
-Une bibliothèque personnelle en 3D, dans une maison au cœur de la jungle. Mobile d’abord, hors-ligne, et **toutes les données restent sur votre appareil**.
+Bibliothèque personnelle, journal de lecture et carnet, synchronisés entre iPhone et ordinateur. Application Web installable (PWA), sans aucun service payant.
 
-## Publier sur GitHub Pages
+- **Interface** : React, TypeScript, Vite, CSS. Aucune 3D.
+- **Compte et données** : Firebase Authentication et Cloud Firestore, forfait gratuit Spark, sans carte bancaire.
+- **Sur l'appareil** : IndexedDB et service worker. Tout reste utilisable sans réseau.
+- **Hébergement** : GitHub Pages.
 
-1. Créez un dépôt GitHub et poussez ce dossier sur la branche `main` :
-   ```bash
-   git init && git add -A && git commit -m "The Living Library"
-   git branch -M main
-   git remote add origin https://github.com/VOTRE-COMPTE/living-library.git
-   git push -u origin main
-   ```
-2. Sur GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
-3. Onglet **Actions** : le flux « Publier sur GitHub Pages » (`.github/workflows/pages.yml`) teste, construit et publie. S’il a tourné avant l’étape 2, relancez-le.
-4. L’adresse est `https://VOTRE-COMPTE.github.io/living-library/`. Le sous-chemin est détecté automatiquement.
+## 1. Mettre en service
 
-Construction manuelle : `BASE_PATH=/living-library node scripts/build-pages.mjs` produit le dossier `out/` (laissez `BASE_PATH` vide pour un domaine racine).
+Ces étapes demandent votre compte Google : elles ne peuvent pas être faites à votre place. **Aucune ne demande de carte bancaire.** Si un écran propose « Upgrade », « Blaze » ou un compte de facturation, refusez : l'application n'en a pas besoin.
 
-**Sur iPhone** : ouvrez l’adresse dans Safari → Partager → **Sur l’écran d’accueil**. Faites-le *avant* de saisir vos livres : l’application installée a son propre stockage, distinct de celui de Safari.
+### Dans la console Firebase
 
-## Développement
+1. Ouvrez <https://console.firebase.google.com>, puis **Créer un projet**. Choisissez un nouveau projet, distinct de vos autres applications. Google Analytics est inutile : désactivez-le. Le projet naît sur le forfait **Spark**.
+2. **Authentication** > **Commencer** > onglet **Mode de connexion** > **Adresse e-mail/Mot de passe** > activer la première option seulement > Enregistrer.
+3. **Firestore Database** > **Créer une base de données** : édition **Standard**, identifiant **(default)**, emplacement européen (par exemple `europe-west1` ou `eur3`), **mode production**. L'emplacement est définitif. Une seule base par projet est gratuite, n'en créez pas d'autre.
+4. **Firestore Database** > onglet **Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
+5. **Paramètres du projet** (roue dentée) > **Vos applications** > icône Web `</>` > donnez un nom, laissez « Firebase Hosting » décoché. Copiez le bloc `firebaseConfig` affiché.
+6. **Authentication** > **Paramètres** > **Domaines autorisés** > ajoutez `tiephenc.github.io`.
+
+### Sur GitHub
+
+7. Dépôt > **Settings** > **Secrets and variables** > **Actions** > onglet **Variables** > **New repository variable**. Nom : `VITE_FIREBASE_CONFIG`. Valeur : le bloc copié à l'étape 5, tel quel. Ces valeurs sont publiques par nature : ce sont les règles Firestore qui protègent les données.
+8. Vérifiez que **Settings > Pages > Source** vaut **GitHub Actions**.
+9. Fusionnez la pull request. Le flux « Publier sur GitHub Pages » teste, construit et publie. Tant que la variable de l'étape 7 manque, il s'arrête sans toucher au site en ligne.
+
+### Après la publication
+
+10. Ouvrez <https://tiephenc.github.io/living-library/>, créez votre compte.
+11. **Fermez la porte derrière vous.** Dans la console, **Authentication** > **Utilisateurs**, copiez votre UID. Dans les règles Firestore, remplacez `return true;` de la fonction `invited()` par `return request.auth.uid in ['VOTRE_UID'];` et publiez. Sans cela, un inconnu pourrait créer un compte : il ne verrait jamais vos données, mais consommerait votre quota gratuit.
+12. Si vous aviez des livres dans la première version, ouvrez **Réglages** sur l'appareil qui les contient : « Les reprendre ici » les importe. L'ancienne base n'est pas effacée.
+
+Avec la CLI, l'étape 4 devient : `npx firebase login`, puis `npx firebase deploy --only firestore --project VOTRE_PROJET`. Cette commande publie aussi les exemptions d'index de `firestore.indexes.json`, qui économisent un peu d'espace. Elles sont facultatives.
+
+## 2. Vérifier sur un vrai iPhone
+
+Les tests automatiques utilisent Chromium, y compris en format téléphone. Le comportement propre à Safari reste à vérifier à la main, en une dizaine de minutes :
+
+1. Dans Safari, ouvrez l'adresse, puis **Partager** > **Sur l'écran d'accueil**. Lancez l'application depuis l'icône et connectez-vous. L'application installée a son propre stockage : c'est elle qu'il faut utiliser ensuite.
+2. Rien ne doit passer sous l'encoche ni sous la barre du bas, et aucun champ ne doit déclencher de zoom.
+3. **Ajouter** > **Scanner** : autorisez la caméra, visez le code-barres d'un livre. Essayez aussi « Photographier le code-barres ».
+4. Ordinateur ouvert à côté, ajoutez le livre : il doit apparaître à l'écran sans rechargement.
+5. Sur l'ordinateur, donnez une note : elle doit apparaître sur le téléphone.
+6. **Modifier la fiche** > **Importer une couverture** avec une photo prise en portrait : elle doit être droite, puis arriver sur l'ordinateur.
+7. Mode avion : ajoutez un livre et une citation. L'indicateur passe à « Modifications en attente ». Fermez l'application, rouvrez-la : tout est là.
+8. Quittez le mode avion, application ouverte : « Synchronisé » revient et l'ordinateur reçoit les ajouts.
+9. Mode avion sur les deux appareils, modifiez la même note de lecture des deux côtés, reconnectez. **Réglages** présente les deux versions.
+10. **Statistiques** > bilan de l'année > **Exporter en image** : la feuille de partage d'iOS doit s'ouvrir.
+
+iOS suspend une application fermée. Une modification faite sans réseau part donc à la prochaine ouverture, pas en arrière-plan.
+
+## 3. Comment la synchronisation fonctionne
+
+```
+geste ──> IndexedDB (affichage immédiat) ──> file d'attente ──> transaction Firestore ──> onSnapshot ──> autres appareils
+```
+
+- **Écrire.** Chaque modification est enregistrée sur l'appareil avec une entrée de file (`outbox`), dans une même transaction locale. L'entrée n'est retirée qu'après confirmation du serveur.
+- **Envoyer.** À l'écriture, au retour du réseau, à l'ouverture, au retour au premier plan, puis avec une attente croissante en cas d'échec. Chaque entrée a un identifiant : un envoi répété ne s'applique qu'une fois.
+- **Fusionner.** Chaque document porte une version `rev`. L'envoi compare la valeur de départ, la mienne et celle du serveur, champ par champ. Des champs différents fusionnent.
+- **Signaler.** Le même champ modifié des deux côtés crée un document `conflicts` avec les deux valeurs. La version du serveur reste affichée jusqu'à votre choix dans Réglages. Supprimer d'un côté et modifier de l'autre est aussi un conflit.
+- **Recevoir.** Un écouteur par collection, limité à ce qui a changé depuis la dernière visite. La première ouverture lit tout, par pages de 500.
+- **Supprimer.** Un document supprimé devient une marque vide, pour que les autres appareils l'apprennent.
+
+Le cache persistant de Firestore est activé, avec repli en mémoire si le navigateur le refuse. La file d'attente de l'application est la seule source des envois.
+
+### Modèle de données
+
+Tout se trouve sous `users/{uid}/` : `books`, `readingSessions`, `reviews`, `notes`, `quotes`, `lists`, `collections`, `preferences/main`, `conflicts`, `coverAssets` (images, 400 Ko au plus) et `coverThumbs` (vignettes, 48 Ko au plus). Les types sont dans [`src/domain/types.ts`](src/domain/types.ts).
+
+### Couvertures
+
+Firebase Storage n'est pas utilisé. Une image importée est redressée, recadrée, réduite et compressée dans le navigateur, puis stockée en `Bytes` dans son propre document. L'ancienne image n'est supprimée qu'après l'enregistrement de la nouvelle. Les couvertures d'Open Library et de Google Books restent chez leur fournisseur : seules leur adresse et leur source sont gardées. Une copie personnelle est proposée, à la demande, pour Open Library.
+
+## 4. Limites du forfait gratuit
+
+| Quota Spark | Limite | Usage de l'application |
+|---|---|---|
+| Stockage | 1 Gio | environ 3 000 couvertures personnelles de 300 Ko ; les textes pèsent peu. Jauge dans Réglages. |
+| Lectures | 50 000 par jour | une par fiche modifiée depuis la dernière visite. Un nouvel appareil lit tout une fois : environ 3 000 pour 1 000 livres. |
+| Écritures | 20 000 par jour | une par modification. Importer 1 000 livres : environ 2 000. |
+| Suppressions | 20 000 par jour | deux par couverture remplacée. |
+| Transfert sortant | 10 Gio par mois | une couverture est téléchargée une fois par appareil. |
+
+Au-delà, Firestore refuse les demandes, il ne facture pas. L'application l'indique, garde les modifications sur l'appareil et réessaie. Les quotas quotidiens reviennent à minuit, heure du Pacifique, soit 9 h à Paris.
+
+Autres limites :
+
+- Pas de sauvegarde automatique côté Firebase (elle est payante). **Réglages > Exporter la bibliothèque** produit une archive ZIP complète. Faites-le de temps en temps.
+- Le catalogue Google Books, sans clé, partage un quota public souvent épuisé. Open Library répond alors seul. Une clé gratuite peut être ajoutée dans Réglages.
+- Les listes et les filtres s'appliquent sur l'appareil. C'est ce qui permet de chercher sans réseau et sans consommer de lectures.
+
+`npm run check:free` échoue si le code importe Storage, Functions, la connexion par SMS, une dépendance payante, ou contient une clé privée.
+
+## 5. Développer
+
+Node 22 ou plus récent, et Java 25 ou plus récent pour les émulateurs.
 
 ```bash
-npm install
-npm run dev        # http://localhost:3000
-npx vitest run     # tests unitaires (domaine, persistance, sauvegardes)
+npm ci
+npm run emulators      # terminal 1 : Authentication et Firestore, en local
+npm run dev:emulator   # terminal 2 : l'application, sans projet Firebase
 ```
 
-La route `/api/health` et PostgreSQL ne servent qu’au contrôle de santé de l’hébergement de prévisualisation (variable `DATABASE_URL`). Aucune donnée de la bibliothèque n’y est envoyée, et l’export statique les exclut.
+Avec un vrai projet : copiez `.env.example` vers `.env.local`, puis `npm run dev`.
 
-Tests de bout en bout (avec Playwright installé quelque part et l’application démarrée) :
-```bash
-npm run build && npx next start -p 3100 &
-PLAYWRIGHT_DIR=/dossier/avec/playwright BASE_URL=http://localhost:3100 node tests/e2e.mjs
-```
-
-## Utilisation
-
-| Section | Ce qu’on y fait |
-| --- | --- |
-| **Maison** | Glisser pour regarder, pincer pour avancer, deux doigts pour se décaler, toucher le sol pour marcher. Toucher un livre le sort de l’étagère ; toucher le fond d’une travée zoome dessus. Le nom de la pièce ouvre le plan. |
-| Clavier | ZQSD / WASD / flèches : se déplacer · Q / E : tourner · R / F : lever, baisser les yeux |
-| **Collection** | Grille ou liste, recherche sur tous les champs et les notes, filtres, tris. Statistiques et réglages en haut à droite. |
-| **+** | Recherche (titre, auteur, ISBN), scan du code-barres, ou saisie manuelle (le titre suffit). |
-| **Journal** | Une entrée par lecture, avec ses dates, sa note et ses impressions. |
-| **Classements** | Palmarès automatiques, listes manuelles (glisser la poignée) ou dynamiques (filtres). Une liste « exposée » apparaît dans la Galerie. |
-| **Carnet** | Notes, citations (avec page), annotations et réflexions, consultables d’un bloc. |
-
-### Comment la maison grandit
-- Les livres gardent leurs proportions : épaisseur = pages × épaisseur du papier (selon le format) + couverture. Hauteur et largeur selon le format, modifiables. Seuls les très grands formats sont réduits uniformément pour tenir sous une étagère.
-- Les travées s’ajoutent au fil des livres ; au-delà de 3, une mezzanine apparaît ; au-delà de 500 livres, une nouvelle aile s’ouvre.
-- Salon (favoris et notes ≥ 4,5), Cabinet (références et livres annotés), Galerie (listes exposées) et Acquisitions s’ouvrent quand ils ont quelque chose à montrer.
-
-## Sauvegarde
-
-- Tout est enregistré automatiquement dans IndexedDB.
-- **Il n’y a pas de synchronisation entre appareils**, et effacer les données du navigateur efface la bibliothèque. Exportez régulièrement depuis **Réglages → Exporter** (conservez le fichier dans iCloud Drive, par exemple).
-- L’export est un `.zip` versionné : `library.json` (livres, lectures, notes, listes, personnalisations, réglages) et les images des couvertures. La clé API n’y figure pas. Le fichier n’est pas chiffré.
-- Import : *fusionner* (par identifiant, la version la plus récente l’emporte, rien n’est supprimé ; doublons par ISBN ou titre + auteur conservés ou réunis) ou *remplacer* (une sauvegarde de l’état présent est téléchargée d’abord).
-- La suppression d’un livre passe par une corbeille.
-- **Mises à jour** : ne modifiez jamais une version publiée du schéma (`src/lib/store/db.ts`) ; ajoutez `this.version(2)…upgrade()`. Gardez la même adresse : le stockage est lié au domaine.
-
-## Catalogues et vie privée
-
-Open Library et Google Books sont interrogés en parallèle ; l’un peut tomber sans bloquer l’autre. Google limite fortement les requêtes anonymes : vous pouvez créer une clé gratuite (Google Cloud → Books API), la restreindre à votre domaine et la coller dans les réglages. Seuls les termes de recherche quittent l’appareil, jamais vos notes.
-
-## Synchronisation cloud (non implémentée)
-
-`src/lib/sync/types.ts` définit l’interface d’un adaptateur. Pour l’activer il faudrait : un projet Supabase ou Firebase, une authentification, des règles d’accès par utilisateur, le stockage des images, et la propagation des suppressions définitives (journal de « tombstones » à ajouter). Les identifiants UUID et les dates `updatedAt` sont déjà en place.
-
-## Architecture
+| Commande | Ce qu'elle vérifie |
+|---|---|
+| `npm test` | fusion, conflits, file locale, statistiques, filtres, sauvegardes |
+| `npm run test:rules` | règles de sécurité, dans l'émulateur |
+| `npm run test:e2e` | parcours complets, synchronisation entre deux appareils simulés, hors connexion, accessibilité, 1 000 livres (arrêter `npm run emulators` avant) |
+| `npm run lint`, `npm run typecheck`, `npm run check:free` | qualité du code et gratuité |
 
 ```
-src/lib/types.ts          modèle de données
-src/lib/domain/           fonctions pures : dimensions, ISBN, filtres, croissance, statistiques
-src/lib/store/            base Dexie et actions métier
-src/lib/bibliography.ts   sources bibliographiques
-src/lib/backup.ts         export / import
-src/lib/images.ts         recadrage et compression
-src/three/                maison 3D (architecture, livres, caméra, repli HTML)
-src/components/           coque, navigation et vues
+src/domain/   règles métier pures : types, dimensions, filtres, statistiques, ISBN
+src/data/     base locale, synchronisation, fusion, Firebase, catalogues, images, sauvegardes
+src/ui/       composants, icônes, plantes dessinées, routage
+src/views/    écrans
+src/styles/   couleurs, composants, écrans
 ```
 
-La navigation utilise des adresses en `#`, compatibles avec GitHub Pages. La 3D et le scanner sont chargés à la demande.
+Deux règles à respecter : toute écriture passe par `src/data/actions.ts`, et une version publiée du schéma local (`src/data/db.ts`) ne se modifie jamais, on en ajoute une nouvelle. Pour ajouter un catalogue, écrivez un `Provider` dans `src/data/catalog.ts`.
+
+Construire pour un autre chemin : `BASE_PATH=/mon-chemin npm run build`.

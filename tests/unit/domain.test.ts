@@ -125,6 +125,11 @@ describe("reconnaissance des livres", () => {
       expect(r.map((x) => x.title), q).not.toContain("The Sea Wolf");
     }
   });
+  it("propose d'abord l'édition la mieux décrite", () => {
+    const [r] = rank(mergeCandidates([c("L'étranger", "Albert Camus", { subtitle: "Albert Camus", language: "fr", isbn: "9782070306022", publishedDate: "2005" }), c("L'étranger", "Albert Camus", { language: "fr", isbn: "9782070360024", publisher: "Gallimard", pageCount: 191 })]), "l'etranger camus");
+    expect(r).toMatchObject({ isbn: "9782070360024", publisher: "Gallimard" });
+    expect(r!.editions![0]!.subtitle).toBeUndefined();
+  });
   it("respecte le numéro de tome et regroupe les éditions", () => {
     const r = rank([c("One Piece, tome 14", "Eiichiro Oda"), c("One Piece - Tome 01", "Eiichiro Oda", { isbn: "9782331009532" }), c("One Piece, tome 1", "Eiichirō Oda", { isbn: "9782723433358", language: "fr" })], "one piece tome 1");
     expect(r[0]!.title).toBe("One Piece, tome 1");

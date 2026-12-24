@@ -9,6 +9,8 @@ Bibliothèque personnelle, journal de lecture et carnet, synchronisés entre iPh
 
 ## 1. Mettre en service
 
+> **Fait le 24 décembre 2026** : les étapes 1 à 9 sont réalisées sur le projet Firebase `the-living-library-e2b27` (forfait Spark, base en `europe-west1`). Il reste les étapes 10 à 12. Les autres servent à refaire l'installation.
+
 Ces étapes demandent votre compte Google : elles ne peuvent pas être faites à votre place. **Aucune ne demande de carte bancaire.** Si un écran propose « Upgrade », « Blaze » ou un compte de facturation, refusez : l'application n'en a pas besoin.
 
 ### Dans la console Firebase
@@ -32,7 +34,7 @@ Ces étapes demandent votre compte Google : elles ne peuvent pas être faites à
 11. **Fermez la porte derrière vous.** Dans la console, **Authentication** > **Utilisateurs**, copiez votre UID. Dans les règles Firestore, remplacez `return true;` de la fonction `invited()` par `return request.auth.uid in ['VOTRE_UID'];` et publiez. Sans cela, un inconnu pourrait créer un compte : il ne verrait jamais vos données, mais consommerait votre quota gratuit.
 12. Si vous aviez des livres dans la première version, ouvrez **Réglages** sur l'appareil qui les contient : « Les reprendre ici » les importe. L'ancienne base n'est pas effacée.
 
-Avec la CLI, l'étape 4 devient : `npx firebase login`, puis `npx firebase deploy --only firestore --project VOTRE_PROJET`. Cette commande publie aussi les exemptions d'index de `firestore.indexes.json`, qui économisent un peu d'espace. Elles sont facultatives.
+Avec la CLI, l'étape 4 devient : `npx firebase login`, puis `npx firebase deploy --only firestore` (le projet est indiqué dans `.firebaserc`). Cette commande publie aussi les exemptions d'index de `firestore.indexes.json`, qui économisent un peu d'espace. Elles sont facultatives.
 
 ## 2. Vérifier sur un vrai iPhone
 

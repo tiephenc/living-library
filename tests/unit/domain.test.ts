@@ -1,3 +1,4 @@
+import { genresFrom, tidy } from "../../src/data/catalog";
 import { describe, expect, it } from "vitest";
 import type { Book, Library, ReadingSession } from "../../src/domain/types";
 import { bookDefaults } from "../../src/data/actions";
@@ -90,5 +91,13 @@ describe("recherche, tris et statistiques", () => {
     const l = lib(books), t = performance.now();
     expect(filterBooks(books, { query: "titre 77" }, l).length).toBeGreaterThan(0);
     expect(performance.now() - t).toBeLessThan(400);
+  });
+});
+
+describe("notices des catalogues", () => {
+  it("nettoie la ponctuation et traduit les genres courants, sans doublon", () => {
+    expect(tidy("Pays de neige =")).toBe("Pays de neige");
+    expect(tidy("[Librairie Générale Française]")).toBe("Librairie Générale Française");
+    expect(genresFrom(["Fiction", "Fiction, general", "Murder", "Philosophy"])).toEqual(["Roman", "Philosophie"]);
   });
 });

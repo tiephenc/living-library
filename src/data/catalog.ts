@@ -44,6 +44,17 @@ const LANG3: Record<string, string> = {
 };
 const pick = (o: Json | undefined, k: string) => (Array.isArray(o?.[k]) ? o[k][0] : undefined);
 
+/** Les notices gardent parfois une ponctuation de bibliothécaire : « Titre = », « [Éditeur] ». */
+export const tidy = (s: string | undefined) => s?.replace(/\s*[=:/;,]\s*$/, "").replace(/^\[(.*)\]$/, "$1").trim() || undefined;
+/** Sujets anglais les plus courants, traduits ; les doublons et généralités disparaissent. */
+const GENRES: [RegExp, string][] = [
+  [/^(fiction|novels?|fiction, general|general fiction|roman(s|an)?)$/i, "Roman"], [/^(poetry|french poetry|poésie)$/i, "Poésie"], [/^(drama|plays|théâtre)$/i, "Théâtre"],
+  [/^(short stories|nouvelles)$/i, "Nouvelles"], [/^(essays|french essays)$/i, "Essai"], [/^(biography|autobiography)$/i, "Biographie"], [/^(history)$/i, "Histoire"],
+  [/^(philosophy)$/i, "Philosophie"], [/^(science fiction)$/i, "Science-fiction"], [/^(fantasy( fiction)?)$/i, "Fantasy"], [/^(detective and mystery stories|mystery)$/i, "Policier"],
+  [/^(comic books, strips.*|graphic novels)$/i, "Bande dessinée"], [/^(art)$/i, "Art"],
+];
+export const genresFrom = (subjects: string[]) => [...new Set(subjects.map((s) => GENRES.find(([r]) => r.test(s.trim()))?.[1]).filter((g) => g !== undefined))].slice(0, 3);
+
 const openLibrary: Provider = {
   name: "Open Library",
   copyable: true,
@@ -56,11 +67,11 @@ const openLibrary: Provider = {
       const lang = pick(e, "language") ?? (w.language?.length === 1 ? w.language[0] : undefined);
       const cover = e.cover_i ?? w.cover_i;
       return {
-        title: e.title ?? w.title ?? "Sans titre", subtitle: e.subtitle ?? w.subtitle, authors: w.author_name ?? [],
-        publisher: pick(e, "publisher"), publishedDate: pick(e, "publish_date") ?? (w.first_publish_year ? String(w.first_publish_year) : undefined),
+        title: tidy(e.title ?? w.title) ?? "Sans titre", subtitle: tidy(e.subtitle ?? w.subtitle), authors: w.author_name ?? [],
+        publisher: tidy(pick(e, "publisher")), publishedDate: pick(e, "publish_date") ?? (w.first_publish_year ? String(w.first_publish_year) : undefined),
         pageCount: e.number_of_pages ?? w.number_of_pages_median, isbn: isbn ?? e.isbn?.find((x: string) => x.length === 13),
         language: lang ? LANG3[lang] : undefined,
-        genres: (w.subject ?? []).filter((s: string) => s.length < 28 && !/[:=_]/.test(s)).slice(0, 3),
+        genres: genresFrom(w.subject ?? []),
         cover: cover ? { url: `https://covers.openlibrary.org/b/id/${cover}-L.jpg`, source: "Open Library" } : undefined,
         workKey: w.key, sources: ["Open Library"],
       };
@@ -121,7 +132,7 @@ export async function fetchDescription(c: Candidate): Promise<string | undefined
   try {
     const w = await getJson(`https://openlibrary.org${c.workKey}.json`);
     const d = typeof w.description === "string" ? w.description : w.description?.value;
-    return d?.split(/\n-{3,}|\(\[source/)[0].trim().slice(0, 15_000);
+    return d?.split(/\n-{3,}|\(\[source/)[0].replace(/\*{1,2}([^*\n]+)\*{1,2}/g, "$1").trim().slice(0, 15_000);
   } catch { return undefined; }
 }
 

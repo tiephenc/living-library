@@ -53,6 +53,7 @@ test("ajout par ISBN, catalogue en panne partielle, doublon reconnu, description
   const { page } = await open(browser);
   await catalogs(page, { googleDown: true });
   await page.getByRole("button", { name: "Ajouter un livre" }).first().click();
+  await expect(page.getByLabel("Titre, auteur ou ISBN")).toBeFocused();
   await page.getByLabel("Titre, auteur ou ISBN").fill("978-2-07-036002-4");
   await expect(page.getByText(/Google Books ne répond pas/)).toBeVisible();
   await page.getByRole("button", { name: "Ajouter L’Étranger" }).click();

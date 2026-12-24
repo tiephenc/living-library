@@ -230,7 +230,7 @@ export function relevance(c: Candidate, query: string): number {
   // Un titre dont tous les mots ont été cherchés est le livre lui-même, pas un ouvrage à son sujet.
   const exact = byAuthor.length === q.length ? 1 : mean(title.map((t) => Math.max(0, ...q.map((x) => likeness(x, t)))));
   const about = [c.title, c.subtitle, c.publisher, ...c.authors].join(" ");
-  return coverage(c, q) * 60 + exact * 25 + (byAuthor.length ? 9 : 0) + (c.language === "fr" ? 9 : 0) + (c.cover ? 6 : 0) + (c.isbn ? 4 : 0) + (c.pageCount ? 1 : 0) + (c.authors.length ? 3 : 0)
+  return coverage(c, q) * 60 + exact * 25 + (byAuthor.length ? 9 : 0) + (c.language === "fr" ? 9 : 0) + (c.cover ? 6 : 0) + (c.isbn ? 4 : 0) + (c.pageCount ? 3 : 0) + (c.publisher ? 4 : 0) + (c.authors.length ? 3 : 0)
     + (c.sources.length - 1) * 3 - (STUDY.test(about) && !STUDY.test(query) ? 30 : 0) - (REPRINT.test(c.publisher ?? "") ? 10 : 0);
 }
 
@@ -252,7 +252,7 @@ const volume = (s: string) => /(tome|vol\.?|volume|t|#)\s*\d+\b|\b\d{1,3}$/i.tes
 export function mergeCandidates(all: Candidate[]): Candidate[] {
   const map = new Map<string, Candidate>();
   for (const raw of all) {
-    const c = { ...raw, publishedDate: tidyDate(raw.publishedDate) };
+    const c = { ...raw, publishedDate: tidyDate(raw.publishedDate), subtitle: raw.authors.some((a) => normalize(a) === normalize(raw.subtitle ?? "")) ? undefined : raw.subtitle };
     const key = keyOf(c), found = map.get(key) as (Candidate & Record<string, unknown>) | undefined;
     if (!found) { map.set(key, withCovers(c, coversOf(c))); continue; }
     // « One Piece, tome 1 » situe mieux un livre que le seul titre du volume.
@@ -330,7 +330,8 @@ export async function searchCatalogs(input: string, apiKey: string | null, signa
     }
   }
   signal.throwIfAborted();
-  if (!isbn) results = await addCovers(results, signal);
+  // Les couvertures trouvées peuvent faire préférer une autre édition du même livre.
+  if (!isbn) results = rank((await addCovers(results, signal)).flatMap(({ editions = [], ...head }) => [head, ...editions]), corrected ?? input);
   signal.throwIfAborted();
   return { isbn, failed, results, corrected, done: true };
 }

@@ -32,7 +32,8 @@ export function CatalogSearch({ text, onText, action, label, onPick, footer }: {
   const input = useRef<HTMLInputElement>(null);
   const from = useRef<HTMLElement | null>(null);
 
-  useEffect(() => { if (!text) input.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Après l'ouverture du panneau, qui place lui-même le curseur sur son premier bouton.
+  useEffect(() => { if (text) return; const f = requestAnimationFrame(() => input.current?.focus()); return () => cancelAnimationFrame(f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const q = text.trim();
     setError(""); setOpen(null);

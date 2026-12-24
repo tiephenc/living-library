@@ -74,7 +74,7 @@ Tout se trouve sous `users/{uid}/` : `books`, `readingSessions`, `reviews`, `not
 
 ### Couvertures
 
-Firebase Storage n'est pas utilisé. Une image importée est redressée, recadrée, réduite et compressée dans le navigateur, puis stockée en `Bytes` dans son propre document. L'ancienne image n'est supprimée qu'après l'enregistrement de la nouvelle. Les couvertures d'Open Library et de Google Books restent chez leur fournisseur : seules leur adresse et leur source sont gardées. Une copie personnelle est proposée, à la demande, pour Open Library.
+Firebase Storage n'est pas utilisé. Une image importée est redressée, recadrée, réduite et compressée dans le navigateur, puis stockée en `Bytes` dans son propre document. L'ancienne image n'est supprimée qu'après l'enregistrement de la nouvelle. À l'ajout d'un livre, la couverture d'Open Library ou d'Inventaire est copiée dans la bibliothèque. Google ne permet pas cette copie : seules l'adresse de l'image et sa source sont gardées.
 
 ## 4. Limites du forfait gratuit
 
@@ -91,7 +91,7 @@ Au-delà, Firestore refuse les demandes, il ne facture pas. L'application l'indi
 Autres limites :
 
 - Pas de sauvegarde automatique côté Firebase (elle est payante). **Réglages > Exporter la bibliothèque** produit une archive ZIP complète. Faites-le de temps en temps.
-- Le catalogue Google Books, sans clé, partage un quota public souvent épuisé. Open Library répond alors seul. Une clé gratuite peut être ajoutée dans Réglages.
+- Google refuse les recherches Google Books sans clé. L'application utilise une clé gratuite, limitée à l'API Books et à l'adresse du site (variable Actions `VITE_GOOGLE_BOOKS_KEY`), avec un quota quotidien gratuit. S'il est épuisé, les autres catalogues répondent.
 - Les listes et les filtres s'appliquent sur l'appareil. C'est ce qui permet de chercher sans réseau et sans consommer de lectures.
 
 `npm run check:free` échoue si le code importe Storage, Functions, la connexion par SMS, une dépendance payante, ou contient une clé privée.

@@ -1,12 +1,12 @@
-import { genresFrom, tidy } from "../../src/data/catalog";
+import { bnfQuery, genresFrom, guessFormat, keywords, parseBnf, rank, tidy } from "../../src/data/catalog";
 import { describe, expect, it } from "vitest";
 import type { Book, Library, ReadingSession } from "../../src/domain/types";
 import { bookDefaults } from "../../src/data/actions";
-import { mergeCandidates } from "../../src/data/catalog";
+import { mergeCandidates, type Candidate } from "../../src/data/catalog";
 import { parseConfig } from "../../src/data/firebase";
 import { autoThickness, bookDimensions, packShelves } from "../../src/domain/dimensions";
 import { filterBooks, listBooks, sortBooks } from "../../src/domain/filters";
-import { isValidIsbn, toIsbn13 } from "../../src/domain/isbn";
+import { extractIsbn, isValidIsbn, looksMistyped, toIsbn13 } from "../../src/domain/isbn";
 import { computeStats, yearReport } from "../../src/domain/stats";
 
 let n = 0;
@@ -45,6 +45,13 @@ describe("isbn et catalogues", () => {
     ]);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ pageCount: 896, genres: ["Fiction"], sources: ["Open Library", "Google Books"] });
+  });
+  it("préfère un auteur en lettres latines, un titre qui donne le tome et une date courte", () => {
+    const [r] = mergeCandidates([
+      { title: "À l’aube d’une grande aventure", authors: ["尾田栄一郎"], isbn: "9782723433358", publishedDate: "September 1, 2000", genres: [], sources: ["Open Library"] },
+      { title: "One Piece, tome 1", authors: ["Eiichirō Oda"], isbn: "9782723433358", genres: [], sources: ["BnF"] },
+    ]);
+    expect(r).toMatchObject({ title: "One Piece, tome 1", subtitle: "À l’aube d’une grande aventure", authors: ["Eiichirō Oda"], publishedDate: "2000" });
   });
   it("lit la configuration Firebase collée depuis la console", () => {
     expect(parseConfig('const firebaseConfig = {\n apiKey: "AIza",\n authDomain: "x.firebaseapp.com",\n projectId: "x",\n appId: "1:2:web:3"\n};')).toMatchObject({ apiKey: "AIza", projectId: "x", appId: "1:2:web:3" });
@@ -99,5 +106,51 @@ describe("notices des catalogues", () => {
     expect(tidy("Pays de neige =")).toBe("Pays de neige");
     expect(tidy("[Librairie Générale Française]")).toBe("Librairie Générale Française");
     expect(genresFrom(["Fiction", "Fiction, general", "Murder", "Philosophy"])).toEqual(["Roman", "Philosophie"]);
+  });
+});
+
+describe("reconnaissance des livres", () => {
+  const c = (title: string, author: string, more: Partial<Candidate> = {}): Candidate => ({ title, authors: author ? [author] : [], genres: [], sources: ["Google Books"], ...more });
+  it("place le livre avant les ouvrages à son sujet, malgré une faute de frappe", () => {
+    const all = [
+      c("Camus, L'étranger and La chute", "Rosemarie Jones", { language: "fr", isbn: "9780729300995" }),
+      c("L'Étranger d'Albert Camus (Fiche de lecture)", "lePetitLitteraire", { language: "fr" }),
+      c("The Stranger", "Albert Camus", { language: "en" }),
+      c("L'étranger", "Albert Camus", { language: "fr", isbn: "9782070360024" }),
+      c("The Sea Wolf", "Jack London"),
+    ];
+    for (const q of ["l'etranger camus", "camus l’étranger", "létranger camus", "l'etrangr camus"]) {
+      const r = rank(all, q);
+      expect(r[0], q).toMatchObject({ title: "L'étranger", authors: ["Albert Camus"] });
+      expect(r.map((x) => x.title), q).not.toContain("The Sea Wolf");
+    }
+  });
+  it("respecte le numéro de tome et regroupe les éditions", () => {
+    const r = rank([c("One Piece, tome 14", "Eiichiro Oda"), c("One Piece - Tome 01", "Eiichiro Oda", { isbn: "9782331009532" }), c("One Piece, tome 1", "Eiichirō Oda", { isbn: "9782723433358", language: "fr" })], "one piece tome 1");
+    expect(r[0]!.title).toBe("One Piece, tome 1");
+    expect(r[0]!.editions).toHaveLength(1);
+    expect(keywords("One Piece T02")).toEqual(["one", "piece", "2"]);
+  });
+  it("trouve un ISBN dans un texte collé et signale une clé fausse", () => {
+    expect(extractIsbn("ISBN : 978-2-07-036002-4 (poche)")).toBe("9782070360024");
+    expect(extractIsbn("https://www.example.org/livre/9782070360024/l-etranger")).toBe("9782070360024");
+    expect(extractIsbn("207036002X")).toBeNull();
+    expect(extractIsbn("1984 orwell")).toBeNull();
+    expect(looksMistyped("9782070360025")).toBe(true);
+  });
+  it("lit une notice de la BnF", () => {
+    const dc = (x: string) => `<srw:record><oai_dc:dc xmlns:dc="x">${x}</oai_dc:dc></srw:record>`;
+    const [a, b, d] = parseBnf([
+      dc("<dc:title>L'étranger ([Éd. pour le] centenaire Albert Camus) Albert Camus</dc:title><dc:creator>Camus, Albert (1913-1960). Auteur du texte</dc:creator><dc:publisher>Gallimard (Paris)</dc:publisher><dc:date>2013</dc:date><dc:description>Collection : Collection Folio ; 2</dc:description><dc:identifier>http://x</dc:identifier><dc:identifier>ISBN 9782070453177</dc:identifier><dc:format>1 vol. (184 p.) ; 18 cm</dc:format><dc:language>fre</dc:language>"),
+      dc("<dc:title>One piece party. 1 / Ei Ando ; d'après &quot;One piece&quot;</dc:title><dc:creator>Andō, Ei. Auteur du texte</dc:creator><dc:identifier>ISBN 2723433358</dc:identifier><dc:format>1 vol. (non paginé [ca 179] p.) : ill. ; 18 cm</dc:format>"),
+      dc("<dc:title>La horde du contrevent : roman (Nouvelle éd.) Alain Damasio</dc:title><dc:creator>Damasio, Alain (1969-....). Auteur du texte</dc:creator><dc:publisher>la Volte (Clamart)</dc:publisher>"),
+    ].join(""));
+    expect(a).toMatchObject({ title: "L'étranger", authors: ["Albert Camus"], publisher: "Gallimard", publishedDate: "2013", series: "Folio", pageCount: 184, height: 180, isbn: "9782070453177", language: "fr" });
+    expect(b).toMatchObject({ title: "One piece party, tome 1", authors: ["Ei Andō"], isbn: "9782723433358", pageCount: 179 });
+    expect(d).toMatchObject({ title: "La horde du contrevent", publisher: "La Volte", genres: ["Roman"] });
+    expect(d!.subtitle).toBeUndefined();
+    expect(guessFormat(a!)).toEqual({ format: "poche", height: 180, width: 111 });
+    expect(bnfQuery("", "9782723433358")).toBe('bib.isbn any "9782723433358 2723433358"');
+    expect(bnfQuery("l'etranger camus", null)).toContain('(bib.title all "etranger" and bib.author all "camus")');
   });
 });

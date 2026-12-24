@@ -49,7 +49,7 @@ export default function BookView({ id }: { id: string }) {
   const { byId, trash, lib, toast } = useApp();
   const route = useRoute();
   const desktop = useDesktop();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<false | "form" | "lookup">(false);
   const [lists, setLists] = useState(false);
   const [history, setHistory] = useState(false);
   const initial = route.params.get("onglet");
@@ -85,7 +85,7 @@ export default function BookView({ id }: { id: string }) {
         <IconButton icon="back" label="Retour" onClick={() => back("bibliotheque")} />
         <span className="topbar-group glass">
           <FavoriteButton book={book} />
-          <IconButton icon="edit" label="Modifier la fiche" onClick={() => setEditing(true)} />
+          <IconButton icon="edit" label="Modifier la fiche" onClick={() => setEditing("form")} />
           <IconButton icon="history" label="Historique des modifications" onClick={() => setHistory(true)} />
           <IconButton icon="trash" label="Mettre à la corbeille" onClick={async () => { await trashBook(id); go("bibliotheque"); toast(`« ${book.title} » est à la corbeille`, { label: "Annuler", run: () => void untrashBook(id) }); }} />
         </span>
@@ -106,6 +106,7 @@ export default function BookView({ id }: { id: string }) {
             {latest?.startDate && `Commencé le ${formatDate(latest.startDate)}. `}{latest?.endDate && `Terminé le ${formatDate(latest.endDate)}.`}
             {!book.owned && " Dans la liste des livres à acheter."}
           </p>
+          {((!book.coverId && !book.remoteCover) || !book.description || !book.pageCount) && <button type="button" className="inline-btn" onClick={() => setEditing("lookup")}>Compléter la fiche (couverture, éditeur, pages…)</button>}
         </div>
       </header>
 
@@ -130,7 +131,7 @@ export default function BookView({ id }: { id: string }) {
           <section><h2>Fiche bibliographique</h2><dl className="facts-list">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
         </aside>
       </div>
-      {editing && <BookEditor book={book} onClose={() => setEditing(false)} />}
+      {editing && <BookEditor book={book} lookup={editing === "lookup"} onClose={() => setEditing(false)} />}
       {lists && <Classify book={book} onClose={() => setLists(false)} />}
       {history && <History book={book} onClose={() => setHistory(false)} />}
     </article>

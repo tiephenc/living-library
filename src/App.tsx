@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
+import { separateWishes } from "./data/actions";
 import { firebase, isConfigured } from "./data/firebase";
 import { Button, Sheet } from "./ui/kit";
 import { Mark } from "./ui/mark";
@@ -59,6 +60,14 @@ function LibraryApp({ uid, email }: { uid: string; email: string }) {
     go("accueil", { replace: true });
   }, [ready, route.path, route.params, openAdd]);
 
+  // Une fois l'appareil à jour : les « À lire » d'avant la séparation rejoignent les envies.
+  const fresh = data?.status.state === "synced", separated = useRef(false);
+  useEffect(() => {
+    if (!fresh || separated.current) return;
+    separated.current = true;
+    void separateWishes().catch((e) => { separated.current = false; console.error(e); });
+  }, [fresh]);
+
   // Un message ne suit pas le lecteur d'une page à l'autre, sauf s'il vient d'apparaître (« à la corbeille »).
   useEffect(() => { setToast((t) => (t && Date.now() - t.id > 600 ? null : t)); }, [route.page, route.id]);
   useEffect(() => { const t = setTimeout(preload, 400); return () => clearTimeout(t); }, []);
@@ -79,6 +88,7 @@ function LibraryApp({ uid, email }: { uid: string; email: string }) {
   const views: Record<string, () => React.ReactNode> = {
     accueil: () => <Home />,
     bibliotheque: () => <LibraryView />,
+    envies: () => <LibraryView key="envies" wishes />,
     livre: () => <BookView key={route.id} id={route.id} />,
     journal: () => <Journal />,
     classements: () => <Rankings />,

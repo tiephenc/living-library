@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Book, BookList, SmartRules, SortKey } from "../domain/types";
-import { listBooks, sortBooks, activeFilterCount } from "../domain/filters";
+import { listBooks, sortBooks, activeFilterCount, shelved } from "../domain/filters";
 import { yearReport } from "../domain/stats";
 import { authorsLabel, formatRating, languageName, plural, SORT_LABELS } from "../domain/text";
 import { change, createList, remove, restore, toggleInList } from "../data/actions";
@@ -36,10 +36,10 @@ function Automatic() {
   const [kind, setKind] = useState<AutoKey>("best");
   const year = new Date().getFullYear();
   const groups = useMemo((): { title: string; books: Book[]; note?: string }[] => {
-    const rated = lib.books.filter((b) => b.rating !== null);
+    const shelf = shelved(lib.books), rated = shelf.filter((b) => b.rating !== null);
     const by = (key: (b: Book) => string[]) => {
       const m = new Map<string, Book[]>();
-      for (const b of lib.books) for (const k of key(b)) m.set(k, [...(m.get(k) ?? []), b]);
+      for (const b of shelf) for (const k of key(b)) m.set(k, [...(m.get(k) ?? []), b]);
       const mean = (bs: Book[]) => { const r = bs.map((b) => b.rating).filter((x) => x !== null); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null; };
       return [...m].map(([title, bs]) => ({ title, books: sortBooks(bs, "rating", "desc"), mean: mean(bs) }))
         .sort((a, b) => (b.mean ?? 0) - (a.mean ?? 0) || b.books.length - a.books.length)
@@ -49,12 +49,12 @@ function Automatic() {
       case "best": return [{ title: "", books: sortBooks(rated, "rating", "desc") }];
       case "worst": return [{ title: "", books: sortBooks(rated, "rating", "asc") }];
       case "year": return [{ title: "", books: yearReport(lib, year).best.map((x) => x.book) }];
-      case "favorites": return [{ title: "", books: sortBooks(lib.books.filter((b) => b.favorite), "rating", "desc") }];
+      case "favorites": return [{ title: "", books: sortBooks(shelf.filter((b) => b.favorite), "rating", "desc") }];
       case "author": return by((b) => b.authors);
       case "genre": return by((b) => b.genres);
       case "language": return by((b) => (b.language ? [languageName(b.language)] : []));
-      case "pages": return [{ title: "", books: sortBooks(lib.books.filter((b) => b.pageCount), "pages", "desc") }];
-      case "chrono": return [{ title: "", books: sortBooks(lib.books.filter((b) => b.publishedDate), "published", "asc") }];
+      case "pages": return [{ title: "", books: sortBooks(shelf.filter((b) => b.pageCount), "pages", "desc") }];
+      case "chrono": return [{ title: "", books: sortBooks(shelf.filter((b) => b.publishedDate), "published", "asc") }];
     }
   }, [lib, kind, year]);
   const grouped = kind === "author" || kind === "genre" || kind === "language";

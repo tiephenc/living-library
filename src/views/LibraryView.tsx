@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Book, Collection, Filters, Preferences, SortKey } from "../domain/types";
 import { bookDimensions, packShelves } from "../domain/dimensions";
-import { activeFilterCount, filterBooks, sortBooks } from "../domain/filters";
+import { activeFilterCount, filterBooks, isWish, shelved, sortBooks } from "../domain/filters";
 import { authorsLabel, languageName, plural, SORT_LABELS, STATUS_LABELS } from "../domain/text";
 import { createCollection, change, deleteCollection, savePrefs } from "../data/actions";
 import { BookTile, Cover, Flat, Spine } from "../ui/book";
@@ -14,8 +14,9 @@ import { FilterPanel } from "./FilterPanel";
 import { QuickPanel } from "./BookView";
 
 type View = Preferences["libraryView"];
+const SHELVED = [{ value: "shelves", label: "Étagères", icon: "shelf" }, { value: "collections", label: "Collections", icon: "leaf" }] as const;
 
-export default function LibraryView({ collectionId }: { collectionId?: string }) {
+export default function LibraryView({ collectionId, wishes = false }: { collectionId?: string; wishes?: boolean }) {
   const { lib, prefs, index, openAdd, confirm, toast } = useApp();
   const wide = useMedia("(min-width: 1240px)");
   const [filters, setFilters] = useState<Filters>({});
@@ -23,12 +24,16 @@ export default function LibraryView({ collectionId }: { collectionId?: string })
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const collection = collectionId ? lib.collections.find((c) => c.id === collectionId) : undefined;
-  const view: View = collectionId && prefs.libraryView === "collections" ? "grid" : prefs.libraryView;
+  // Les envies ne se rangent ni sur les étagères ni en collections : couvertures ou liste seulement.
+  const view: View = (collectionId && prefs.libraryView === "collections") || (wishes && prefs.libraryView !== "list") ? "grid" : prefs.libraryView;
+  // Une collection montre tout ce qu'on y a mis soi-même, envies comprises.
+  const pool = useMemo(() => (collectionId ? lib.books : wishes ? lib.books.filter(isWish) : shelved(lib.books)), [lib.books, collectionId, wishes]);
+  const noun = wishes ? "envie" : "livre", wished = wishes ? 0 : lib.books.filter(isWish).length;
   const query = useDeferredValue(filters.query);
   const books = useMemo(() => {
     const f = { ...filters, query, ...(collectionId ? { collection: collectionId } : {}) };
-    return sortBooks(filterBooks(lib.books, f, lib, index), prefs.librarySort, prefs.libraryDir, lib.readingSessions);
-  }, [lib, index, filters, query, collectionId, prefs.librarySort, prefs.libraryDir]);
+    return sortBooks(filterBooks(pool, f, lib, index), prefs.librarySort, prefs.libraryDir, lib.readingSessions);
+  }, [lib, pool, index, filters, query, collectionId, prefs.librarySort, prefs.libraryDir]);
   const count = activeFilterCount(filters);
   const select = useCallback((id: string) => setSelected((s) => (s === id ? null : id)), []);
   const key = JSON.stringify([filters, prefs.librarySort, prefs.libraryDir, view, collectionId]);
@@ -42,12 +47,14 @@ export default function LibraryView({ collectionId }: { collectionId?: string })
               <Button icon="edit" onClick={() => setEditing(true)}>Modifier</Button>
               <IconButton icon="trash" label="Supprimer la collection" onClick={async () => { if (await confirm(`Supprimer la collection « ${collection.name} » ? Les livres restent dans la bibliothèque.`, "Supprimer")) { await deleteCollection(collection.id); toast("Collection supprimée"); go("bibliotheque"); } }} />
             </PageHead>
-          : <PageHead title="Bibliothèque" note={books.length === lib.books.length ? plural(lib.books.length, "livre") : `${books.length} sur ${plural(lib.books.length, "livre")}`} />}
+          : <PageHead title={wishes ? "Mes envies" : "Bibliothèque"} note={books.length === pool.length ? plural(pool.length, noun) : `${books.length} sur ${plural(pool.length, noun)}`}>
+              {wishes ? <a className="btn btn-plain" href="#/bibliotheque">La bibliothèque</a> : wished > 0 && <a className="btn btn-plain" href="#/envies"><Icon name="bookmark" size={18} />{plural(wished, "envie")}</a>}
+            </PageHead>}
         <div className="toolbar">
-          <label className="search-field"><Icon name="search" size={19} /><input type="search" placeholder="Titre, auteur, note, citation…" aria-label="Rechercher dans la bibliothèque" value={filters.query ?? ""} onChange={(e) => setFilters({ ...filters, query: e.target.value })} /></label>
+          <label className="search-field"><Icon name="search" size={19} /><input type="search" placeholder="Titre, auteur, note, citation…" aria-label={wishes ? "Rechercher dans mes envies" : "Rechercher dans la bibliothèque"} value={filters.query ?? ""} onChange={(e) => setFilters({ ...filters, query: e.target.value })} /></label>
           <div className="toolbar-row">
             <Segmented<View> label="Présentation" iconsOnly value={view} onChange={(v) => { setSelected(null); void savePrefs({ libraryView: v }); if (v === "collections" && collectionId) go("bibliotheque"); }}
-              options={[{ value: "grid", label: "Couvertures", icon: "grid" }, { value: "list", label: "Liste éditoriale", icon: "list" }, { value: "shelves", label: "Étagères", icon: "shelf" }, { value: "collections", label: "Collections", icon: "leaf" }]} />
+              options={[{ value: "grid", label: "Couvertures", icon: "grid" }, { value: "list", label: "Liste éditoriale", icon: "list" }, ...(wishes ? [] : SHELVED)]} />
             <Button icon="filter" onClick={() => setPanel(true)} aria-label={count ? `Filtres (${count} actifs)` : "Filtres"}><span className="btn-text">Filtres</span>{count > 0 && <b className="count">{count}</b>}</Button>
             <span className="sort"><select aria-label="Trier par" value={prefs.librarySort} onChange={(e) => void savePrefs({ librarySort: e.target.value as SortKey })}>{Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
               <IconButton icon={prefs.libraryDir === "asc" ? "up" : "down"} label={prefs.libraryDir === "asc" ? "Ordre croissant" : "Ordre décroissant"} size={17} onClick={() => void savePrefs({ libraryDir: prefs.libraryDir === "asc" ? "desc" : "asc" })} /></span>
@@ -55,15 +62,15 @@ export default function LibraryView({ collectionId }: { collectionId?: string })
         </div>
 
         {view === "collections" ? <Collections /> : !books.length
-          ? <Empty plant="palm" title={lib.books.length ? "Aucun livre ne correspond" : "Rien sur les étagères"}>
-              {lib.books.length ? <><p>Élargissez la recherche ou retirez un filtre.</p><Button onClick={() => setFilters({})}>Tout afficher</Button></> : <Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un livre</Button>}
+          ? <Empty plant="palm" title={pool.length ? "Aucun livre ne correspond" : wishes ? "Aucune envie pour l’instant" : "Rien sur les étagères"}>
+              {pool.length ? <><p>Élargissez la recherche ou retirez un filtre.</p><Button onClick={() => setFilters({})}>Tout afficher</Button></> : <>{wishes && <p>Les livres que vous ajoutez « À lire » se retrouvent ici.</p>}<Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un livre</Button></>}
             </Empty>
           : view === "grid" ? <Grid key={key} books={books} selected={selected} onSelect={wide ? select : undefined} />
           : view === "list" ? <EditorialList key={key} books={books} selected={selected} onSelect={wide ? select : undefined} />
           : <Shelves books={books} />}
       </div>
       {wide && selected && view !== "shelves" && <QuickPanel id={selected} onClose={() => setSelected(null)} />}
-      {panel && <Sheet title="Filtres" side onClose={() => setPanel(false)} footer={<><Button onClick={() => setFilters({ query: filters.query })}>Effacer</Button><Button kind="primary" onClick={() => setPanel(false)}>Voir {plural(books.length, "livre")}</Button></>}><FilterPanel value={filters} onChange={setFilters} /></Sheet>}
+      {panel && <Sheet title="Filtres" side onClose={() => setPanel(false)} footer={<><Button onClick={() => setFilters({ query: filters.query })}>Effacer</Button><Button kind="primary" onClick={() => setPanel(false)}>Voir {plural(books.length, noun)}</Button></>}><FilterPanel scope={collectionId ? "all" : wishes ? "wishes" : "library"} value={filters} onChange={setFilters} /></Sheet>}
       {editing && collection && <CollectionEditor collection={collection} onClose={() => setEditing(false)} />}
     </div>
   );
@@ -84,7 +91,7 @@ function EditorialList({ books, selected, onSelect }: { books: Book[]; selected:
             <a href={`#/livre/${b.id}`} aria-current={selected === b.id || undefined} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelect(b.id); } } : undefined}>
               <Cover book={b} />
               <span className="editorial-main"><strong>{b.title}</strong><span>{authorsLabel(b.authors)}</span>{b.description && <span className="editorial-text">{b.description}</span>}</span>
-              <span className="editorial-side"><Stars value={b.rating} /><small>{b.owned ? STATUS_LABELS[b.status] : "À acheter"}</small></span>
+              <span className="editorial-side"><Stars value={b.rating} /><small>{isWish(b) ? "Envie" : STATUS_LABELS[b.status]}</small></span>
               <span className="editorial-data"><span>{b.publishedDate?.match(/\d{4}/)?.[0] ?? ""}</span><span>{b.pageCount ? `${b.pageCount} p.` : ""}</span><span>{languageName(b.language)}</span><span>{b.genres[0] ?? ""}</span></span>
             </a>
           </li>
@@ -141,7 +148,7 @@ function Shelves({ books }: { books: Book[] }) {
 function Collections() {
   const { lib } = useApp();
   const [creating, setCreating] = useState(false);
-  const loose = lib.books.filter((b) => !b.collectionIds.length);
+  const loose = shelved(lib.books).filter((b) => !b.collectionIds.length);
   return (
     <>
       <div className="plates">

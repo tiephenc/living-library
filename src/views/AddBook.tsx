@@ -12,15 +12,18 @@ import { CatalogSearch } from "./CatalogSearch";
 import Scanner from "./Scanner";
 
 type Mode = "search" | "scan" | "manual";
-const START: { value: ReadingStatus | "wish"; label: string }[] = [{ value: "to-read", label: "À lire" }, { value: "reading", label: "Je le lis" }, { value: "read", label: "Déjà lu" }, { value: "wish", label: "À acheter" }];
+const START: { value: ReadingStatus | "unread"; label: string }[] = [{ value: "to-read", label: "À lire" }, { value: "reading", label: "Je le lis" }, { value: "read", label: "Déjà lu" }, { value: "unread", label: "Je l’ai, pas encore lu" }];
 
 export default function AddBook({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { lib, toast } = useApp();
   const [mode, setMode] = useState<Mode>("search");
   const [text, setText] = useState(initial);
-  const [start, setStart] = useState<ReadingStatus | "wish">("to-read");
+  const [start, setStart] = useState<ReadingStatus | "unread">("to-read");
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
+
+  /** « À lire » est une envie : elle ne rejoint pas la bibliothèque. */
+  const wish = start === "to-read", place = wish ? "Ajouter à mes envies" : "Ajouter à la bibliothèque";
 
   const owned = useMemo(() => {
     const isbns = new Map<string, Book>(), titles = new Map<string, Book>();
@@ -32,11 +35,11 @@ export default function AddBook({ initial, onClose }: { initial: string; onClose
     if (start === "reading") await setStatus(id, "reading");
     // « Déjà lu » sans date connue : une lecture au journal, dont la date reste à préciser.
     if (start === "read") await saveSession({ bookId: id, state: "finished" });
-    toast(`« ${name} » rejoint la bibliothèque`, { label: "Ouvrir", run: () => go(`livre/${id}`) });
+    toast(`« ${name} » rejoint ${wish ? "vos envies" : "la bibliothèque"}`, { label: "Ouvrir", run: () => go(`livre/${id}`) });
     onClose();
   };
   const choose = async (c: Candidate) => {
-    const id = await addBook({ ...toFields(c), ...guessFormat(c), remoteCover: c.cover?.url.slice(0, 1000) ?? null, remoteCoverSource: c.cover?.source ?? null, owned: start !== "wish" });
+    const id = await addBook({ ...toFields(c), ...guessFormat(c), remoteCover: c.cover?.url.slice(0, 1000) ?? null, remoteCoverSource: c.cover?.source ?? null, owned: !wish });
     // La couverture et la description arrivent en arrière-plan : l'ajout n'attend pas.
     if (c.cover) void keepCover(id, c.cover);
     void fetchDescription(c).then((d) => { if (d && !c.description) void updateBook(id, { description: d }); });
@@ -45,17 +48,18 @@ export default function AddBook({ initial, onClose }: { initial: string; onClose
   const manual = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    await finish(await addBook({ title: title.trim(), authors: splitList(author), owned: start !== "wish" }), title.trim());
+    await finish(await addBook({ title: title.trim(), authors: splitList(author), owned: !wish }), title.trim());
   };
   const toManual = () => { if (!extractIsbn(text)) setTitle(text); setMode("manual"); };
 
   return (
-    <Sheet title="Ajouter un livre" onClose={onClose} footer={mode === "manual" ? <Button kind="primary" type="submit" form="add-manual">Ajouter à la bibliothèque</Button> : undefined}>
+    <Sheet title="Ajouter un livre" onClose={onClose} footer={mode === "manual" ? <Button kind="primary" type="submit" form="add-manual">{place}</Button> : undefined}>
       <Segmented<Mode> label="Méthode d’ajout" value={mode} onChange={setMode} options={[{ value: "search", label: "Chercher", icon: "search" }, { value: "scan", label: "Scanner", icon: "barcode" }, { value: "manual", label: "Écrire", icon: "edit" }]} />
       <div className="chips add-start" role="group" aria-label="Statut de départ">{START.map((s) => <Chip key={s.value} on={start === s.value} onClick={() => setStart(s.value)}>{s.label}</Chip>)}</div>
+      {wish && <p className="hint">Il ira dans vos envies, à part de votre bibliothèque.</p>}
 
       {mode === "search" && (
-        <CatalogSearch text={text} onText={setText} label="Ajouter à la bibliothèque" onPick={(c) => void choose(c)}
+        <CatalogSearch text={text} onText={setText} label={place} onPick={(c) => void choose(c)}
           action={(c) => {
             const have = owned(c);
             return have ? <button type="button" className="inline-btn" onClick={() => { onClose(); go(`livre/${have.id}`); }}>Déjà là</button>

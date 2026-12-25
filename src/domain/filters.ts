@@ -2,6 +2,11 @@ import type { Book, BookList, Direction, Filters, Library, ReadingSession, SortK
 import { hue } from "./dimensions";
 import { authorSortKey, languageName, normalize, STATUS_LABELS, titleSortKey, yearOf } from "./text";
 
+/** Une envie : un livre à lire qu'on ne possède pas. Elle a sa page, et ne compte ni sur les étagères ni dans les chiffres. */
+export const isWish = (b: Pick<Book, "owned" | "status">) => !b.owned && b.status === "to-read";
+/** La bibliothèque proprement dite, sans les envies. */
+export const shelved = (books: Book[]) => books.filter((b) => !isWish(b));
+
 export type Context = Pick<Library, "readingSessions" | "reviews" | "notes" | "quotes" | "collections">;
 
 export function lastReadDates(sessions: ReadingSession[]): Map<string, string> {
@@ -60,7 +65,7 @@ export function filterBooks(books: Book[], f: Filters, ctx: Context, index?: Map
     if (f.collection && !b.collectionIds.includes(f.collection)) return false;
     if (f.favorite && !b.favorite) return false;
     if (f.owned === "owned" && !b.owned) return false;
-    if (f.owned === "wish" && b.owned) return false;
+    if (f.owned === "wish" && !isWish(b)) return false;
     return true;
   });
 }
@@ -99,7 +104,9 @@ export function listBooks(list: BookList, books: Book[], ctx: Context): Book[] {
     return list.bookIds.map((id) => byId.get(id)).filter((b): b is Book => !!b);
   }
   const rules = list.rules ?? { filters: {}, sort: "added" as const, dir: "desc" as const, limit: null };
-  const result = sortBooks(filterBooks(books, rules.filters, ctx), rules.sort, rules.dir, ctx.readingSessions);
+  // Une liste dynamique ne contient des envies que si sa règle les demande.
+  const pool = rules.filters.owned === "wish" || rules.filters.status === "to-read" ? books : shelved(books);
+  const result = sortBooks(filterBooks(pool, rules.filters, ctx), rules.sort, rules.dir, ctx.readingSessions);
   return rules.limit ? result.slice(0, rules.limit) : result;
 }
 

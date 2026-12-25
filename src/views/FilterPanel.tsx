@@ -6,7 +6,7 @@ import { Chip, Field } from "../ui/kit";
 import { useApp } from "../ui/store";
 
 /** Filtres combinables, partagés par la bibliothèque, la recherche et les listes dynamiques. */
-export function FilterPanel({ value: f, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+export function FilterPanel({ value: f, onChange, scope = "all" }: { value: Filters; onChange: (f: Filters) => void; scope?: "all" | "library" | "wishes" }) {
   const { lib } = useApp();
   const o = useMemo(() => ({
     authors: unique(lib.books.flatMap((b) => b.authors)), genres: unique(lib.books.flatMap((b) => b.genres)), tags: unique(lib.books.flatMap((b) => b.tags)),
@@ -26,10 +26,10 @@ export function FilterPanel({ value: f, onChange }: { value: Filters; onChange: 
   return (
     <div className="filters">
       <div className="chips">
-        {(Object.keys(STATUS_LABELS) as ReadingStatus[]).map((s) => <Chip key={s} on={f.status === s} onClick={() => set({ status: f.status === s ? undefined : s })}>{STATUS_LABELS[s]}</Chip>)}
+        {scope !== "wishes" && (Object.keys(STATUS_LABELS) as ReadingStatus[]).map((s) => <Chip key={s} on={f.status === s} onClick={() => set({ status: f.status === s ? undefined : s })}>{STATUS_LABELS[s]}</Chip>)}
         <Chip on={f.favorite} onClick={() => set({ favorite: !f.favorite })}>Favoris</Chip>
-        <Chip on={f.owned === "owned"} onClick={() => set({ owned: f.owned === "owned" ? undefined : "owned" })}>Possédés</Chip>
-        <Chip on={f.owned === "wish"} onClick={() => set({ owned: f.owned === "wish" ? undefined : "wish" })}>À acheter</Chip>
+        {scope !== "wishes" && <Chip on={f.owned === "owned"} onClick={() => set({ owned: f.owned === "owned" ? undefined : "owned" })}>Possédés</Chip>}
+        {scope === "all" && <Chip on={f.owned === "wish"} onClick={() => set({ owned: f.owned === "wish" ? undefined : "wish" })}>Envies</Chip>}
       </div>
       <div className="form-grid">
         {choice("author", "Auteur", o.authors)}{choice("genre", "Genre", o.genres)}{choice("language", "Langue", o.languages, languageName)}

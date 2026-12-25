@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Book } from "../domain/types";
 import { bookDimensions, isLight } from "../domain/dimensions";
+import { isWish } from "../domain/filters";
 import { authorsLabel, hash } from "../domain/text";
 import { local } from "../data/db";
 import { Plant, plantAt } from "./flora";
@@ -82,7 +83,7 @@ export const BookTile = memo(function BookTile({ book, selected, onSelect }: { b
       <span className="tile-cover"><Cover book={book} />{book.favorite && <span className="tile-heart"><Icon name="heart" size={13} filled /></span>}</span>
       <span className="tile-title">{book.title}</span>
       <span className="tile-author">{authorsLabel(book.authors)}</span>
-      <span className="tile-meta">{book.rating !== null ? <Stars value={book.rating} size={13} /> : book.status === "reading" ? "En cours" : !book.owned ? "Souhaité" : ""}</span>
+      <span className="tile-meta">{book.rating !== null ? <Stars value={book.rating} size={13} /> : book.status === "reading" ? "En cours" : isWish(book) ? "Envie" : !book.owned ? "Non possédé" : ""}</span>
     </a>
   );
 });

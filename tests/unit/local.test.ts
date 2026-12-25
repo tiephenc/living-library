@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addBook, change, createList, purgeBook, remove, restore, saveNote, saveQuote, saveReview, saveSession, setCover, setStatus, toggleInList, updateBook } from "../../src/data/actions";
+import { addBook, change, createList, purgeBook, remove, restore, saveNote, saveQuote, saveReview, saveSession, separateWishes, setCover, setStatus, toggleInList, updateBook, WISHES_SINCE } from "../../src/data/actions";
 import { applyImport, createBackup, parseBackup, parseLegacy, planImport } from "../../src/data/backup";
 import { local, openLocal } from "../../src/data/db";
 
@@ -85,6 +85,37 @@ describe("journal", () => {
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ state: "finished" });
     expect(all[0]!.endDate).toBeTruthy();
+  });
+});
+
+describe("envies", () => {
+  const books = () => local().entity("books");
+  const old = (id: string) => books().update(id, { updatedAt: WISHES_SINCE - 1 });
+  it("corrige une seule fois les « À lire » d’avant la séparation, sans toucher au reste", async () => {
+    const wish = await addBook({ title: "envie" }), again = await addBook({ title: "à relire" }), read = await addBook({ title: "lu", status: "read" }), recent = await addBook({ title: "acheté depuis" });
+    await saveSession({ bookId: again, endDate: "2020-01-01" });
+    await setStatus(again, "to-read");
+    for (const id of [wish, again, read]) await old(id);
+    await books().update(recent, { updatedAt: WISHES_SINCE + 1 });
+    expect(await separateWishes()).toBe(1);
+    expect((await Promise.all([wish, again, read, recent].map((id) => books().get(id)))).map((b) => b!.owned)).toEqual([false, true, true, true]);
+    await books().update(wish, { owned: true, updatedAt: WISHES_SINCE + 2 });
+    expect(await separateWishes()).toBe(0);
+    expect(await books().count()).toBe(4);
+  });
+  it("une envie commencée ou lue entre dans la bibliothèque", async () => {
+    const a = await addBook({ title: "a", owned: false }), b = await addBook({ title: "b", owned: false });
+    await setStatus(a, "reading");
+    await saveSession({ bookId: b, endDate: "2026-01-01" });
+    expect(await books().get(a)).toMatchObject({ status: "reading", owned: true });
+    expect(await books().get(b)).toMatchObject({ status: "read", owned: true });
+  });
+  it("une sauvegarde d’avant la séparation rend ses « À lire » aux envies", async () => {
+    await addBook({ title: "envie" });
+    const backup = parseBackup((await createBackup(engine)).bytes);
+    openLocal(`avant-${n}`);
+    await applyImport({ ...backup, exportedAt: new Date(WISHES_SINCE - 1).toISOString() }, "merge");
+    expect((await books().toArray())[0]).toMatchObject({ status: "to-read", owned: false });
   });
 });
 

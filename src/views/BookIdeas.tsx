@@ -27,7 +27,7 @@ export function useBookIdeas(few = false) {
   }, []);
   const g: Gestures<Candidate> = {
     toast, wish: "À lire", done: "Déjà lu ? Notez‑le", cover: (c) => <Cover book={look(c)} />,
-    onWish: async (c) => { const id = await add(c, { owned: false }); toast(`« ${c.title} » rejoint vos envies de lecture`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
+    onWish: async (c) => { const id = await add(c, { owned: false }); toast(`« ${c.title} » rejoint vos envies`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
     onDone: async (c, rating) => { const id = await add(c, { rating }); await saveSession({ bookId: id, state: "finished", rating }); toast(`« ${c.title} » rejoint la bibliothèque`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
   };
   return { d, g };

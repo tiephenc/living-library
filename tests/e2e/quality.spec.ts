@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { device, go, newEmail, restoreSample, synced, table } from "./helpers";
 
-const PAGES = ["accueil", "bibliotheque", "livre/b0", "journal", "classements", "liste/l0", "carnet", "statistiques", "recherche", "reglages"];
+const PAGES = ["accueil", "bibliotheque", "envies", "livre/b0", "journal", "classements", "liste/l0", "carnet", "statistiques", "recherche", "reglages"];
 
 for (const theme of ["Jour", "Nuit"]) test(`accessibilité automatique (WCAG AA), thème ${theme}`, async ({ browser }) => {
   const { page } = await device(browser, newEmail(), "up", { reducedMotion: "reduce" });

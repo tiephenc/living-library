@@ -5,7 +5,7 @@ import { bookDefaults } from "../../src/data/actions";
 import { mergeCandidates, type Candidate } from "../../src/data/catalog";
 import { parseConfig } from "../../src/data/firebase";
 import { autoThickness, bookDimensions, packShelves } from "../../src/domain/dimensions";
-import { filterBooks, listBooks, sortBooks } from "../../src/domain/filters";
+import { filterBooks, listBooks, shelved, sortBooks } from "../../src/domain/filters";
 import { extractIsbn, isValidIsbn, looksMistyped, toIsbn13 } from "../../src/domain/isbn";
 import { computeStats, yearReport } from "../../src/domain/stats";
 
@@ -83,6 +83,16 @@ describe("recherche, tris et statistiques", () => {
   });
   it("évalue une liste dynamique", () => {
     expect(listBooks({ id: "l", rev: 1, createdAt: 1, updatedAt: 1, name: "Japon", description: null, kind: "smart", bookIds: [], rules: { filters: { language: "ja" }, sort: "rating", dir: "desc", limit: null }, coverBookId: null, visibility: "normal" }, data.books, data)).toEqual([b]);
+  });
+  it("tient les envies hors des chiffres et des listes, sauf demande", () => {
+    const wish = book({ title: "Envie", owned: false, rating: 5, pageCount: 100, language: "ja" }), owned = book({ title: "En rayon", language: "ja" });
+    const l = lib([wish, owned, book({ title: "Emprunté", owned: false, status: "read" })]);
+    expect(shelved(l.books).map((x) => x.title)).toEqual(["En rayon", "Emprunté"]);
+    expect(computeStats(l)).toMatchObject({ total: 2, owned: 1, wished: 1, rated: 0, averageRating: null });
+    expect(filterBooks(l.books, { owned: "wish" }, l)).toEqual([wish]);
+    const smart = (filters: object) => listBooks({ id: "l", rev: 1, createdAt: 1, updatedAt: 1, name: "x", description: null, kind: "smart", bookIds: [], rules: { filters, sort: "title", dir: "asc", limit: null }, coverBookId: null, visibility: "normal" }, l.books, l);
+    expect(smart({ language: "ja" })).toEqual([owned]);
+    expect(smart({ status: "to-read" })).toEqual([owned, wish]);
   });
   it("distingue livres lus et lectures", () => {
     const s = computeStats(data);

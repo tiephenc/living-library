@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Book, Note, NoteKind, Quote, ReadingSession, ReadingStatus, Review, SessionState } from "../domain/types";
 import { bookDimensions } from "../domain/dimensions";
-import { unique } from "../domain/filters";
+import { isWish, unique } from "../domain/filters";
 import { authorsLabel, FORMAT_LABELS, formatDate, hash, isoDate, languageName, NOTE_LABELS, plural, SESSION_LABELS, splitList, STATUS_LABELS } from "../domain/text";
 import { change, dropIfEmpty, remove, restore, saveNote, saveQuote, saveReview, saveSession, setStatus, toggleInList, trashBook, untrashBook, updateBook } from "../data/actions";
 import { Cover } from "../ui/book";
@@ -24,6 +24,14 @@ export function StatusPicker({ book }: { book: Book }) {
     </div>
   );
 }
+/** Dans la bibliothèque, ou seulement une envie : le passage de l'un à l'autre, en un geste. */
+function Ownership({ book }: { book: Book }) {
+  const { toast } = useApp();
+  if (book.status !== "to-read") return book.owned ? null : <p className="facts">Lu ou commencé sans le posséder.</p>;
+  const wish = isWish(book);
+  const move = async () => { await updateBook(book.id, { owned: wish }); toast(wish ? `« ${book.title} » rejoint la bibliothèque` : `« ${book.title} » rejoint vos envies`); };
+  return <p className="facts">{wish ? "Une envie, à part de votre bibliothèque. " : "Dans votre bibliothèque, à lire. "}<button type="button" className="inline-btn" onClick={() => void move()}>{wish ? "Je l’ai déjà" : "Je ne l’ai pas, c’est une envie"}</button></p>;
+}
 const FavoriteButton = ({ book }: { book: Book }) => <IconButton icon="heart" filled={book.favorite} className={book.favorite ? "is-favorite" : ""} label={book.favorite ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed={book.favorite} onClick={() => void updateBook(book.id, { favorite: !book.favorite })} />;
 
 /** Volet latéral de la bibliothèque sur ordinateur : l'essentiel sans quitter la grille. */
@@ -39,6 +47,7 @@ export function QuickPanel({ id, onClose }: { id: string; onClose: () => void })
       <h2>{book.title}</h2><p className="byline">{authorsLabel(book.authors)}</p>
       <RatingInput value={book.rating} onChange={(rating) => void updateBook(id, { rating })} size={28} />
       <StatusPicker book={book} />
+      <Ownership book={book} />
       <p className="facts">{[book.publisher, book.publishedDate, book.pageCount && `${book.pageCount} pages`, languageName(book.language)].filter(Boolean).join(" · ")}</p>
       {book.description && <p className="quick-text">{book.description}</p>}
       {quotes[0] && <blockquote>{quotes[0].text}</blockquote>}
@@ -104,10 +113,10 @@ export default function BookView({ id }: { id: string }) {
           <p className="byline">{book.authors.length ? book.authors.map((a, i) => <span key={a}>{i > 0 && ", "}<a href={`#/recherche?auteur=${encodeURIComponent(a)}`}>{a}</a></span>) : "Auteur inconnu"}</p>
           <RatingInput value={book.rating} onChange={(rating) => void updateBook(id, { rating })} size={desktop ? 32 : 36} />
           <StatusPicker book={book} />
+          <Ownership book={book} />
           <p className="facts">
             {finished.length ? `${plural(finished.length, "lecture")}. ` : ""}
             {latest?.startDate && `Commencé le ${formatDate(latest.startDate)}. `}{latest?.endDate && `Terminé le ${formatDate(latest.endDate)}.`}
-            {!book.owned && " Dans la liste des livres à acheter."}
           </p>
           {((!book.coverId && !book.remoteCover) || !book.description || !book.pageCount) && <button type="button" className="inline-btn" onClick={() => setEditing("lookup")}>Compléter la fiche (couverture, éditeur, pages…)</button>}
         </div>

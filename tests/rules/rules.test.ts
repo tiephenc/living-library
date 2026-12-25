@@ -3,6 +3,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc, type Firestore } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { bookDefaults } from "../../src/data/actions";
+import { albumDefaults, listenDefaults, recordDefaults } from "../../music/src/data/actions";
 import { titleDefaults, viewingDefaults } from "../../cinema/src/data/actions";
 
 let env: RulesTestEnvironment;
@@ -149,4 +150,27 @@ describe("The Living Cinema", () => {
     await assertFails(getDoc(doc(bob, "users/alice/screenPreferences/main")));
   });
   it.each([["genre inconnu", { kind: "livre" }], ["statut inconnu", { status: "lu" }], ["quart d’étoile", { rating: 3.25 }], ["affiche non sécurisée", { poster: "http://x.y/z.jpg" }], ["service inconnu", { known: ["autre"] }], ["champ inconnu", { pirate: 1 }], ["titre vide", { title: "" }]])("refuse : %s", async (_n, over) => { await assertFails(setDoc(mine("screenTitles/t"), title(over))); });
+});
+
+describe("The Living Records", () => {
+  const album = (over = {}, rev = 1) => ({ ...albumDefaults({ title: "Kind of Blue", artists: ["Miles Davis"], cover: "https://coverartarchive.org/release-group/x/front-500", rating: 4.5, tracks: [{ title: "So What", seconds: 562, disc: 1 }], marks: ["5|so what"], book: { id: "b", title: "L", author: null } }), ...meta(rev), ...over });
+  const full = {
+    musicAlbums: album(), musicListens: { ...listenDefaults({ albumId: "a", rating: 4, review: "Nuit." }), ...meta() }, musicRecords: { ...recordDefaults({ albumId: "a", price: 24.9 }), ...meta() },
+    musicLists: { name: "Pluie", description: null, albumIds: ["a"], visibility: "home", ...meta() },
+  };
+  it("accepte des fiches complètes, réservées à leur propriétaire", async () => {
+    for (const [c, d] of Object.entries(full)) {
+      await assertSucceeds(setDoc(mine(`${c}/x`), d));
+      for (const db of [bob, nobody]) { await assertFails(getDoc(doc(db, `users/alice/${c}/x`))); await assertFails(setDoc(doc(db, `users/alice/${c}/y`), d)); }
+      await assertFails(setDoc(mine(`${c}/x`), d)); // même version : écriture périmée
+      await assertFails(deleteDoc(mine(`${c}/x`)));
+      await assertSucceeds(setDoc(mine(`${c}/x`), { ...meta(2), deleted: true }));
+    }
+  });
+  it("laisse les champs évoluer sans republier les règles", async () => { await assertSucceeds(setDoc(mine("musicAlbums/x"), album({ mood: "calme" }))); });
+  it("accepte les préférences sous le seul nom « main »", async () => {
+    await assertSucceeds(setDoc(mine("musicPreferences/main"), { theme: "night", ...meta() }));
+    await assertFails(setDoc(mine("musicPreferences/autre"), { theme: "night", ...meta() }));
+  });
+  it.each([["statut inconnu", { status: "lu" }], ["quart d’étoile", { rating: 3.25 }], ["pochette non sécurisée", { cover: "http://x.y/z.jpg" }], ["titre vide", { title: "" }]])("refuse un album avec %s", async (_n, over) => { await assertFails(setDoc(mine("musicAlbums/x"), album(over))); });
 });

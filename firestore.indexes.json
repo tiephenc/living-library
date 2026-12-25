@@ -10,6 +10,10 @@
     { "collectionGroup": "screenTitles", "fieldPath": "seen", "indexes": [] },
     { "collectionGroup": "screenTitles", "fieldPath": "overview", "indexes": [] },
     { "collectionGroup": "viewings", "fieldPath": "review", "indexes": [] },
-    { "collectionGroup": "screenNotes", "fieldPath": "text", "indexes": [] }
+    { "collectionGroup": "screenNotes", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "musicAlbums", "fieldPath": "tracks", "indexes": [] },
+    { "collectionGroup": "musicAlbums", "fieldPath": "marks", "indexes": [] },
+    { "collectionGroup": "musicListens", "fieldPath": "review", "indexes": [] },
+    { "collectionGroup": "musicRecords", "fieldPath": "notes", "indexes": [] }
   ]
 }

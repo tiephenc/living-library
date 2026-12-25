@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { APPS } from "../../../src/data/apps";
 import { plural } from "../../../src/domain/text";
 import { Icon, type IconName } from "../../../src/ui/icons";
 import { IconButton, Sheet, useDesktop } from "../../../src/ui/kit";
@@ -61,7 +62,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ul>{NAV.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} />{n.label}</a></li>)}</ul>
         <ul className="nav-more">{MORE.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} size={19} />{n.label}</a></li>)}</ul>
         {pinned.length > 0 && <div className="nav-lists"><p>Mes listes</p>{pinned.map((l) => <a key={l.id} href={`#/liste/${l.id}`}>{l.name}</a>)}</div>}
-        <a className="twin" href={LIBRARY_URL}><Icon name="books" size={19} />The Living Library</a>
+        <div className="twins"><a className="twin" href={LIBRARY_URL}><Icon name="books" size={19} />The Living Library</a><a className="twin" href={APPS.music}><Icon name="disc" size={19} />The Living Records</a></div>
         <SyncMark status={status} />
       </nav>
       {body}
@@ -83,6 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <ul className="menu-list">
             {MORE.map((n) => <li key={n.page}><button type="button" onClick={() => { setMenu(false); go(n.page); }}><Icon name={n.icon} />{n.label}<Icon name="next" size={16} /></button></li>)}
             <li><a className="twin" href={LIBRARY_URL}><Icon name="books" />The Living Library</a></li>
+            <li><a className="twin" href={APPS.music}><Icon name="disc" />The Living Records</a></li>
           </ul>
           <div className="menu-sync"><SyncMark status={status} /></div>
         </Sheet>

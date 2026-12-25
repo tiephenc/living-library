@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true, "skipLibCheck": true,
     "isolatedModules": true, "types": ["vite/client", "node"]
   },
-  "include": ["src", "cinema/src", "tests", "vite.config.ts", "vite.cinema.config.ts", "playwright.config.ts"]
+  "include": ["src", "cinema/src", "music/src", "tests", "vite.config.ts", "vite.cinema.config.ts", "vite.music.config.ts", "playwright.config.ts"]
 }

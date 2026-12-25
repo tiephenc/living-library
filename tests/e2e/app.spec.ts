@@ -234,7 +234,9 @@ test("classement personnel : création, ordre au glisser et aux boutons, ordre d
   await synced(page);
   await page.reload();
   await expect(page.locator(".sortable li").first()).toBeVisible();
-  expect(await names()).toEqual(after);
+  const shown = await names();
+  // Échec rare, vu seulement sur GitHub : l'état local accompagne le message, pour en trouver la cause.
+  expect(shown, JSON.stringify({ liste: (await table(page, "lists")).filter((l) => l.id === "l0"), file: (await table(page, "outbox")).filter((o) => o.id === "l0"), conflits: await table(page, "conflicts") })).toEqual(after);
   await go(page, "classements");
   await page.getByRole("radio", { name: /Mes listes/ }).click();
   await page.getByRole("button", { name: "Nouvelle liste" }).click();

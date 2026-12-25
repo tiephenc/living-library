@@ -78,8 +78,9 @@ mark { background: color-mix(in srgb, var(--brass) 38%, transparent); color: inh
 ::view-transition-group(couverture) { animation-duration: .38s; animation-timing-function: var(--ease); }
 ::view-transition-old(couverture), ::view-transition-new(couverture) { height: 100%; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-:root[data-motion="reduced"] :is(*, *::before, *::after) { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+/* 0s et non .01ms : la plus courte des transitions garde l’ancienne couleur jusqu’à l’image suivante, donc un fond et un texte dépareillés sur une machine lente. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }
+:root[data-motion="reduced"] :is(*, *::before, *::after) { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
 
 /* Un toucher pendant la transition atteint la page, pas l’image figée. */
 ::view-transition { pointer-events: none; }

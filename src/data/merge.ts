@@ -15,11 +15,11 @@ export function equal(a: unknown, b: unknown): boolean {
 }
 
 /** Ensembles sans ordre significatif : ajouts et retraits des deux côtés se cumulent. */
-const SET_FIELDS = new Set(["tags", "genres", "collectionIds", "seen", "known"]);
-const ORDERED_FIELDS = new Set(["bookIds", "titleIds"]);
+const SET_FIELDS = new Set(["tags", "genres", "collectionIds", "seen", "known", "marks", "loved"]);
+const ORDERED_FIELDS = new Set(["bookIds", "titleIds", "albumIds"]);
 
 /** Relevés automatiques d'un catalogue : la lecture la plus récente l'emporte, il n'y a rien à départager. */
-const CATALOG_FIELDS = new Set(["refreshedAt", "seasons", "lastAired", "nextAir", "poster", "backdrop", "cast"]);
+const CATALOG_FIELDS = new Set(["refreshedAt", "seasons", "lastAired", "nextAir", "poster", "backdrop", "cast", "tracks"]);
 
 function mergeSet(base: string[], mine: string[], theirs: string[]): string[] {
   const removed = new Set(base.filter((x) => !mine.includes(x)));
@@ -72,6 +72,7 @@ const LOGGED: Partial<Record<EntityName, string[]>> = {
   quotes: ["text", "page", "comment"],
   readingSessions: ["startDate", "endDate", "state", "rating", "thoughts"],
   lists: ["name", "description"],
+  musicListens: ["review", "rating"],
 };
 const LOG_MAX = 12;
 const LOG_BYTES = 60_000;

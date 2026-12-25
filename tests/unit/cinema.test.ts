@@ -7,7 +7,8 @@ import { mergePatch } from "../../src/data/merge";
 import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, saveNote, saveViewing, titleDefaults, updateTitle } from "../../cinema/src/data/actions";
 import { createBackup, parseBackup, restoreBackup } from "../../cinema/src/data/backup";
 import { fromTmdb, fromTvmaze, fromWikidata, toFields } from "../../cinema/src/data/catalog";
-import { apply, markSent, parseCsv, plan, read, readFeed, toBingers, toCsv, toLetterboxd } from "../../cinema/src/data/exchange";
+import { parseCsv, toCsv } from "../../src/data/csv";
+import { apply, markSent, plan, read, readFeed, toBingers, toLetterboxd } from "../../cinema/src/data/exchange";
 import { CINEMA } from "../../cinema/src/data/space";
 import { airedEpisodes, candidates, computeStats, draw, progress, statusFromSeen, type Cinema } from "../../cinema/src/domain/logic";
 // @ts-expect-error script sans types

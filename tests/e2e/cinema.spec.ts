@@ -104,13 +104,15 @@ for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) e
   expect([...new Set(found)]).toEqual([]);
 });
 
-test("les deux applications installées gardent chacune leur cache hors connexion", async ({ browser }) => {
+test("les trois applications installées gardent chacune leur cache hors connexion", async ({ browser }) => {
   const email = newEmail(), { context, page } = await device(browser, email, "up");
   const active = (scope: string) => page.waitForFunction(async (s) => { const r = (await navigator.serviceWorker.getRegistrations()).find((x) => new URL(x.scope).pathname === s); return r?.active?.state === "activated" && !r.installing; }, scope);
   await page.goto("/cinema/"); await expect(page.getByRole("button", { name: "Ajouter un titre" }).first()).toBeVisible(); await synced(page);
   await active("/cinema/");
+  await page.goto("/music/"); await expect(page.getByRole("button", { name: "Ajouter un album" }).first()).toBeVisible(); await synced(page); await active("/music/");
   await page.goto("/"); await expect(page.getByRole("button", { name: "Ajouter un livre" }).first()).toBeVisible(); await synced(page); await active("/");
   await context.setOffline(true);
+  await page.goto("/music/"); await expect(page.getByRole("button", { name: "Ajouter un album" }).first()).toBeVisible();
   await page.goto("/cinema/"); await expect(page.getByRole("button", { name: "Ajouter un titre" }).first()).toBeVisible();
   await page.goto("/"); await expect(page.getByRole("button", { name: "Ajouter un livre" }).first()).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { APPS } from "../data/apps";
 import type { SyncStatus } from "../data/sync";
 import { plural } from "../domain/text";
 import { Icon, type IconName } from "../ui/icons";
@@ -15,8 +16,8 @@ const NAV: { page: string; icon: IconName; label: string; short: string; also?: 
   { page: "classements", icon: "ranking", label: "Classements", short: "Listes", also: ["liste"] },
   { page: "carnet", icon: "notebook", label: "Carnet", short: "Carnet" },
 ];
-/** L’application jumelle, publiée sous la même adresse. */
-export const CINEMA_URL = `${import.meta.env.BASE_URL}cinema/`;
+/** L’application des films et séries, publiée sous la même adresse. */
+export const CINEMA_URL = APPS.cinema;
 const MORE: { page: string; icon: IconName; label: string }[] = [
   { page: "statistiques", icon: "chart", label: "Statistiques" },
   { page: "recherche", icon: "search", label: "Recherche" },
@@ -82,7 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ul>{NAV.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} />{n.label}</a></li>)}</ul>
         <ul className="nav-more">{MORE.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} size={19} />{n.label}</a></li>)}</ul>
         {pinned.length > 0 && <div className="nav-lists"><p>Mes listes</p>{pinned.map((l) => <a key={l.id} href={`#/liste/${l.id}`} aria-current={route.page === "liste" && route.id === l.id ? "page" : undefined}>{l.name}</a>)}</div>}
-        <a className="twin" href={CINEMA_URL}><Icon name="film" size={19} />The Living Cinema</a>
+        <div className="twins"><a className="twin" href={CINEMA_URL}><Icon name="film" size={19} />The Living Cinema</a><a className="twin" href={APPS.music}><Icon name="disc" size={19} />The Living Records</a></div>
         <SyncBadge />
       </nav>
       <main className="main" id="contenu">{alerts}<div key={route.page + (route.page === "livre" ? "" : route.id)} className="view">{children}</div></main>
@@ -111,6 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <ul className="menu-list">
             {MORE.map((n) => <li key={n.page}><button type="button" onClick={() => { setMenu(false); go(n.page); }}><Icon name={n.icon} />{n.label}<Icon name="next" size={16} /></button></li>)}
             <li><a className="twin" href={CINEMA_URL}><Icon name="film" />The Living Cinema</a></li>
+            <li><a className="twin" href={APPS.music}><Icon name="disc" />The Living Records</a></li>
           </ul>
           <div className="menu-sync"><SyncBadge /></div>
         </Sheet>

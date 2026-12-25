@@ -3,6 +3,7 @@ import type { ScreenNote, Title, Viewing, WatchStatus } from "../../../src/domai
 import { unique } from "../../../src/domain/filters";
 import { formatDate, normalize, plural, splitList } from "../../../src/domain/text";
 import { remove, restore } from "../../../src/data/actions";
+import { Heard } from "../../../src/ui/heard";
 import { Icon } from "../../../src/ui/icons";
 import { AutoText, Button, Chip, Datalist, Empty, Field, IconButton, RatingInput, Segmented, Sheet, Stars, useDesktop } from "../../../src/ui/kit";
 import { back, go } from "../../../src/ui/router";
@@ -19,7 +20,7 @@ import { ViewingForm } from "./ViewingForm";
 const statuses = (t: Title): WatchStatus[] => (t.kind === "film" ? ["watchlist", "watched", "abandoned"] : ["watchlist", "watching", "watched", "paused", "abandoned"]);
 
 export default function TitleView({ id }: { id: string }) {
-  const { byId, trash, viewings, notes, lists, prefs, toast, confirm } = useCinema();
+  const { uid, byId, trash, viewings, notes, lists, prefs, toast, confirm } = useCinema();
   const desktop = useDesktop();
   const t = byId.get(id);
   const [log, setLog] = useState<Viewing | "new" | null>(null);
@@ -102,6 +103,7 @@ export default function TitleView({ id }: { id: string }) {
           <section><h2>Le livre</h2>
             {t.book ? <div className="linked-book"><a href={`${LIBRARY_URL}#/livre/${encodeURIComponent(t.book.id)}`}><Icon name="books" /><span><strong>{t.book.title}</strong>{t.book.author && <small>{t.book.author}</small>}</span></a><IconButton icon="close" size={17} label="Ne plus relier ce livre" onClick={() => void updateTitle(id, { book: null })} /></div>
               : <><p className="hint">Reliez ce titre au livre dont il est tiré.</p><Button icon="link" onClick={() => setLinking(true)}>Choisir dans The Living Library</Button></>}</section>
+          <Heard uid={uid} field="film" id={t.id} title={t.title} detail={t.year} />
           {(inLists.length > 0 || t.tags.length > 0) && <section><h2>Rangé dans</h2><div className="chips">{inLists.map((l) => <a key={l.id} className="chip" href={`#/liste/${l.id}`}>{l.name}</a>)}{t.tags.map((x) => <a key={x} className="chip chip-tag" href={`#/collection?tag=${encodeURIComponent(x)}`}>{x}</a>)}</div></section>}
           <section><h2>Fiche technique</h2><dl className="facts-list">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             {links.length > 0 && <div className="chips title-links">{links.map(([n, u]) => <a key={n} className="chip" href={u} target="_blank" rel="noreferrer">{n}</a>)}</div>}</section>

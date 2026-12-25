@@ -51,6 +51,10 @@ export function trackAverage(a: Pick<Album, "tracks" | "marks">) {
   return { mean, count: xs.length, stars: Math.max(0.5, Math.round(mean * 2) / 2) };
 }
 
+/** « Titre 4:32 » par ligne ; une ligne vide passe au disque suivant. */
+export const writeTracks = (tracks: Track[]) => tracks.map((t, i) => `${i && t.disc !== tracks[i - 1]!.disc ? "\n" : ""}${t.title}${t.seconds !== null ? ` ${clock(t.seconds)}` : ""}`).join("\n");
+export const readTracks = (s: string): Track[] => s.trim().split(/\n\s*\n/).flatMap((part, i) => part.split("\n").map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*\S)\s+(\d{1,3}):([0-5]\d)$/); return { title: (m ? m[1]! : x).slice(0, 500), seconds: m ? Number(m[2]) * 60 + Number(m[3]) : null, disc: i + 1 }; })).slice(0, 400);
+
 // ───────────── Tris et filtres ─────────────
 
 export interface Filters { query?: string; status?: ListenStatus; kind?: AlbumKind; genre?: string; decade?: number; minRating?: number; favorite?: boolean; tag?: string; owned?: boolean }

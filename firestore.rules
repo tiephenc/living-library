@@ -126,6 +126,15 @@ service cloud.firestore {
       return d().keys().hasOnly(['displayName', 'theme', 'motion', 'sort', 'dir', 'yearlyGoal', 'tmdbKey', 'letterboxdUser'].concat(meta()));
     }
 
+    // ── The Living Records ──
+    function compact() { return d().keys().size() <= 60; }
+    function validAlbum() {
+      let x = d();
+      return compact() && x.title is string && x.title.size() > 0 && x.title.size() <= 500 && x.color.matches('^#[0-9a-f]{6}$')
+        && x.status in ['wishlist', 'listened', 'abandoned', 'none'] && x.favorite is bool && optRating('rating') && optLink(x.cover)
+        && x.artists is list && x.genres is list && x.tracks is list && x.marks is list && x.loved is list && x.tags is list;
+    }
+
     match /users/{uid} {
       match /books/{id} {
         allow read: if owner(uid);
@@ -194,6 +203,31 @@ service cloud.firestore {
       match /screenPreferences/{id} {
         allow read: if owner(uid);
         allow create, update: if owner(uid) && id == 'main' && versioned() && validScreenPreferences();
+      }
+      // The Living Records. La forme est validée par l'application : les champs peuvent évoluer sans republier ces règles.
+      match /musicAlbums/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validAlbum());
+      }
+      match /musicListens/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || (compact() && text('albumId', 40) && optRating('rating')));
+      }
+      match /musicRecords/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || (compact() && text('albumId', 40) && d().state in ['owned', 'wanted', 'lent']));
+      }
+      match /musicLists/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || (compact() && text('name', 200) && strings('albumIds', 5000)));
+      }
+      match /musicConflicts/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validConflict());
+      }
+      match /musicPreferences/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && id == 'main' && versioned() && compact();
       }
       // Aucune autre collection n'est accessible. Les documents se marquent « supprimés » au lieu de disparaître,
       // pour que tous les appareils apprennent la suppression.

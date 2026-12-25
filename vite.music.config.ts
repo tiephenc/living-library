@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: "The Living Records", short_name: "Living Records", description: "Albums, notes, journal d’écoute et collection de vinyles.",
         lang: "fr", start_url: ".", scope: ".", id: "living-records", display: "standalone", orientation: "any",
-        background_color: "#10313a", theme_color: "#10313a", categories: ["music", "lifestyle"],
+        background_color: "#14323a", theme_color: "#14323a", categories: ["music", "lifestyle"],
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },

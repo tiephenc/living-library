@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appreciation, buildTaste, favoriteThemes, recommend, themesOf, usualRating, type Candidate, type Liked } from "../../src/domain/taste";
+import { appreciation, buildTaste, favoriteThemes, gather, recommend, themesOf, usualRating, type Candidate, type Liked } from "../../src/domain/taste";
 import { bookDefaults } from "../../src/data/actions";
 import { openLocal } from "../../src/data/db";
 import { likedBooks, readSkipped, skip, sweep } from "../../src/data/discover";
@@ -50,6 +50,11 @@ describe("classement", () => {
   it("n’offre ni ce qui est déjà là, ni ce qui a été écarté, ni deux fois la même œuvre", () => {
     const r = recommend(["a", "b", "c", "c"].map((title) => idea({ title })), t, { ...options, have: (c) => c.title === "a", skipped: new Set(["b"]) });
     expect(r.map((x) => x.title)).toEqual(["c"]);
+  });
+  it("ne prend pas une réédition pour une nouveauté", () => {
+    const old = idea({ title: "Bug-Jargal", year: 1826, whys: [{ text: "Du même auteur", weight: 0.5, from: "a" }] }), again = idea({ title: "Bug-Jargal", year: 2025, fresh: true, whys: [{ text: "Parution récente de Victor Hugo", weight: 0.6, from: "b" }] });
+    for (const pool of [[old, again], [again, old]]) expect(gather(pool)).toMatchObject([{ fresh: false, year: 1826, whys: [{ text: "Du même auteur" }] }]);
+    expect(gather([again, { ...again, year: 2026 }])[0]!.fresh).toBe(true);
   });
   it("varie : deux œuvres par personne, trois par raison", () => {
     const one = Array.from({ length: 6 }, (_, i) => idea({ title: `h${i}`, people: ["Frank Herbert"] })), why = Array.from({ length: 6 }, (_, i) => idea({ title: `w${i}`, whys: [{ text: "Parce que", weight: 0.4, from: "meme" }] }));

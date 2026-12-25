@@ -74,13 +74,15 @@ export async function discoverBooks({ taste, books, day, apiKey, signal }: { tas
   const authors = [...taste.people].filter(([, p]) => p.score > 0.25).map(([, p]) => p.label).filter((a) => books.some((b) => b.authors.includes(a))).sort((a, b) => taste.people.get(normalize(b))!.score - taste.people.get(normalize(a))!.score).slice(0, 8);
   const recent = (c: Candidate, a: string): Suggestion[] => {
     const at = Number(c.publishedDate?.slice(0, 4)), title = c.title.replace(/\s*\([^)]*\)\s*$/, "");
-    if (!(at >= year - 1) || !c.authors.some((x) => surname(x) === surname(a)) || CHAFF.test(`${c.title} ${c.subtitle ?? ""}`)) return [];
+    if (!(at >= year - 1) || !c.authors.some((x) => surname(x) === surname(a)) || CHAFF.test(`${c.title} ${c.subtitle ?? ""}`) || /voir de près|feryane|books on demand|parascolaire/i.test(c.publisher ?? "")) return [];
     const cover = c.cover ?? (c.isbn ? { url: `https://covers.openlibrary.org/b/isbn/${c.isbn}-L.jpg?default=false`, source: "Open Library" } : undefined);
     return [{ key: bookKey(title, a), item: { ...c, title, cover }, title, people: [a], genres: c.genres, image: c.cover?.url ?? null, year: at, score: null, votes: 0, fresh: true, whys: [{ text: `Parution récente de ${a}`, weight: 0.6, from: `auteur:${a}` }] }];
   };
+  // Un classique est réédité sans cesse : au-delà de douze parutions en deux ans, ce ne sont pas des nouveautés.
+  const news = (found: Candidate[], a: string) => { const list = found.flatMap((c) => recent(c, a)); return list.length > 12 ? [] : list.filter((c, i) => list.findIndex((x) => x.key === c.key) === i).slice(0, 4); };
   for (const a of authors) {
-    if (googleKey(apiKey)) jobs.push({ source: "Google Books", run: async () => (await googleBooks.search({ text: `inauthor:${quoted(a)}`, isbn: null, apiKey, newest: true }, signal)).flatMap((c) => recent(c, a)).slice(0, 4) });
-    jobs.push({ source: "BnF", run: async () => (await bnfRecent(a, year - 1, signal)).flatMap((c) => recent(c, a)).slice(0, 4) });
+    if (googleKey(apiKey)) jobs.push({ source: "Google Books", run: async () => news(await googleBooks.search({ text: `inauthor:${quoted(a)}`, isbn: null, apiKey, newest: true }, signal), a) });
+    jobs.push({ source: "BnF", run: async () => news(await bnfRecent(a, year - 1, signal), a) });
   }
 
   // De l'écran à la page : le livre dont un film ou une série aimés sont tirés.

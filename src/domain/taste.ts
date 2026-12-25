@@ -113,7 +113,11 @@ export function gather<T>(all: Candidate<T>[]): Candidate<T>[] {
     const old = map.get(c.key);
     if (!old) { map.set(c.key, { ...c, whys: [...c.whys] }); continue; }
     old.whys.push(...c.whys.filter((w) => !old.whys.some((x) => x.from === w.from)));
-    old.fresh ||= c.fresh; if (!old.image && c.image) { old.image = c.image; old.item = c.item; } if (!old.genres.length) old.genres = c.genres; if (!old.people.length) old.people = c.people;
+    // Connue depuis longtemps par un autre catalogue : c'est une réédition, pas une nouveauté.
+    const reissue = old.year !== null && c.year !== null && Math.abs(old.year - c.year) > 2;
+    old.fresh = !reissue && (old.fresh || c.fresh);
+    if (reissue) { old.year = Math.min(old.year!, c.year!); old.whys = old.whys.filter((w) => !/^Parution récente/.test(w.text)); if (!old.whys.length) old.whys.push(...c.whys); }
+    if (!old.image && c.image) { old.image = c.image; old.item = c.item; } if (!old.genres.length) old.genres = c.genres; if (!old.people.length) old.people = c.people;
   }
   return [...map.values()];
 }

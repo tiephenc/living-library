@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Book, Conflict, EntityMap, EntityName, Library, Preferences } from "../domain/types";
 import { buildIndex } from "../domain/filters";
 import { DEFAULT_PREFS, onEnqueue } from "../data/actions";
-import { openLocal } from "../data/db";
+import { LIBRARY, openLocal, type Space } from "../data/db";
 import { firebase } from "../data/firebase";
 import { SyncEngine, type SyncStatus } from "../data/sync";
 
@@ -32,7 +32,7 @@ export function useApp(): AppState {
 }
 
 /** Suit une table. La première modification s'affiche aussitôt ; une rafale (import, synchronisation) est regroupée. */
-function useTable<K extends EntityName>(engine: SyncEngine, name: K): EntityMap[K][] | null {
+export function useTable<K extends EntityName>(engine: SyncEngine, name: K): EntityMap[K][] | null {
   const [rows, setRows] = useState<EntityMap[K][] | null>(null);
   useEffect(() => {
     const key = `idb://${engine.db.name}/${name}/`;
@@ -61,8 +61,8 @@ function useTable<K extends EntityName>(engine: SyncEngine, name: K): EntityMap[
 }
 const BURST = 120;
 
-export function useEngine(uid: string): SyncEngine {
-  const engine = useMemo(() => new SyncEngine(openLocal(uid), firebase().store, uid), [uid]);
+export function useEngine(uid: string, space: Space = LIBRARY): SyncEngine {
+  const engine = useMemo(() => new SyncEngine(openLocal(uid, space), firebase().store, uid), [uid, space]);
   useEffect(() => {
     onEnqueue(() => void engine.flush());
     void engine.start();

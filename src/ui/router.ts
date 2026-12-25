@@ -48,7 +48,7 @@ document.addEventListener("click", (e) => {
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   const cover = a.querySelector<HTMLElement>("[data-cover]");
-  if (cover && a.getAttribute("href")!.startsWith("#/livre/")) cover.style.viewTransitionName = "couverture";
+  if (cover && /^#\/(livre|titre)\//.test(a.getAttribute("href")!)) cover.style.viewTransitionName = "couverture";
   go(a.getAttribute("href")!.slice(2));
   setTimeout(() => { if (cover) cover.style.viewTransitionName = ""; }, 600);
 });

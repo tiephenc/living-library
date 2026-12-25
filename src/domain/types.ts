@@ -1,4 +1,5 @@
 /** Modèle de données. Chaque interface `*Doc` correspond à un document Firestore indépendant. */
+import type { ScreenEntityMap } from "./screen";
 
 export type ReadingStatus = "to-read" | "reading" | "read" | "paused" | "abandoned";
 export type BookFormat = "poche" | "broche" | "grand" | "relie" | "manga" | "beau";
@@ -177,7 +178,7 @@ export interface Preferences extends Entity {
   googleApiKey: string | null;
 }
 
-export interface EntityMap {
+export interface EntityMap extends ScreenEntityMap {
   books: Book;
   readingSessions: ReadingSession;
   reviews: Review;
@@ -189,6 +190,7 @@ export interface EntityMap {
   preferences: Preferences;
 }
 export type EntityName = keyof EntityMap;
+/** Collections de The Living Library ; celles de The Living Cinema sont dans `screen.ts`. */
 export const ENTITY_NAMES: EntityName[] = [
   "books", "readingSessions", "reviews", "notes", "quotes", "lists", "collections", "conflicts", "preferences",
 ];

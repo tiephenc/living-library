@@ -4,7 +4,7 @@ import { firebase, isConfigured } from "./data/firebase";
 import { Button, Sheet } from "./ui/kit";
 import { Mark } from "./ui/flora";
 import { Provider, useEngine, useLibraryData, type AppState, type Toast } from "./ui/store";
-import { useRoute } from "./ui/router";
+import { go, useRoute } from "./ui/router";
 import { Shell } from "./views/Shell";
 import AuthView, { NotConfigured } from "./views/AuthView";
 import Home from "./views/Home";
@@ -49,6 +49,15 @@ function LibraryApp({ uid, email }: { uid: string; email: string }) {
   const confirm = useCallback((message: string, label = "Confirmer") =>
     new Promise<boolean>((resolve) => setAsk({ message, label, done: (ok) => { setAsk(null); resolve(ok); } })), []);
   const openAdd = useCallback((initial = "") => setAdding(initial), []);
+
+  // Venu de The Living Cinema : « #/accueil?ajouter=Titre » ouvre l'ajout, prérempli.
+  const ready = !!data;
+  useEffect(() => {
+    const text = route.params.get("ajouter");
+    if (!ready || text === null) return;
+    openAdd(text);
+    go("accueil", { replace: true });
+  }, [ready, route.path, route.params, openAdd]);
 
   // Un message ne suit pas le lecteur d'une page à l'autre, sauf s'il vient d'apparaître (« à la corbeille »).
   useEffect(() => { setToast((t) => (t && Date.now() - t.id > 600 ? null : t)); }, [route.page, route.id]);

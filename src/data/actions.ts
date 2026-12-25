@@ -203,7 +203,7 @@ export async function resolveConflict(c: Conflict, choice: "mine" | "theirs" | "
       if (dropped) await db.coverOps.add({ kind: "delete", coverId: dropped, bookId: c.entityId });
     } else await change(c.coll, c.entityId, { [c.field]: value } as never);
   }
-  await remove("conflicts", c.id);
+  await remove(db.space.conflicts, c.id);
 }
 
 /** Une fiche ouverte puis refermée sans rien écrire ne laisse pas de trace ; un texte en cours d'enregistrement, si. */

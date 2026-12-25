@@ -15,11 +15,12 @@ service cloud.firestore {
 
     // ── Outils de validation ──
     function d() { return request.resource.data; }
-    function text(f, max) { return d()[f] is string && d()[f].size() <= max; }
-    function optText(f, max) { return d()[f] == null || text(f, max); }
-    function optNum(f, min, max) { return d()[f] == null || (d()[f] is number && d()[f] >= min && d()[f] <= max); }
-    function optRating(f) { return d()[f] == null || (d()[f] is number && d()[f] >= 0.5 && d()[f] <= 5 && d()[f] * 2 == int(d()[f] * 2)); }
-    function strings(f, max) { return d()[f] is list && d()[f].size() <= max; }
+    // Firestore s'arrête à 1 000 opérations par document : chaque valeur n'est lue qu'une fois.
+    function text(f, max) { let v = d()[f]; return v is string && v.size() <= max; }
+    function optText(f, max) { let v = d()[f]; return v == null || (v is string && v.size() <= max); }
+    function optNum(f, min, max) { let v = d()[f]; return v == null || (v is number && v >= min && v <= max); }
+    function optRating(f) { let v = d()[f]; return v == null || (v is number && v >= 0.5 && v <= 5 && v * 2 == int(v * 2)); }
+    function strings(f, max) { let v = d()[f]; return v is list && v.size() <= max; }
     function meta() { return ['rev', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'applied', 'log']; }
 
     // Version strictement croissante et heure du serveur : une écriture périmée est refusée.
@@ -94,6 +95,37 @@ service cloud.firestore {
         && d().createdAt == request.time;
     }
 
+    // ── The Living Cinema ──
+    function optLink(v) { return v == null || (v is string && v.size() <= 1000 && v.matches('^https://.*')); }
+    function services(v) { return v is list && v.hasOnly(['letterboxd', 'bingers']); }
+    // Une fiche a beaucoup de champs : seuls ceux qui comptent pour la sûreté ou l'affichage sont contrôlés un à un.
+    function validTitle() {
+      let x = d();
+      return x.keys().hasOnly(['kind', 'title', 'originalTitle', 'year', 'people', 'cast', 'genres', 'runtime', 'country', 'overview', 'poster', 'backdrop', 'color',
+          'tmdbId', 'imdbId', 'tvdbId', 'tvmazeId', 'status', 'favorite', 'rating', 'tags', 'seasons', 'lastAired', 'nextAir', 'seen', 'book', 'known',
+          'refreshedAt', 'trashedAt', 'rev', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'applied', 'log'])
+        && x.kind in ['film', 'series'] && x.title is string && x.title.size() > 0 && x.title.size() <= 500 && x.color.matches('^#[0-9a-f]{6}$')
+        && x.status in ['watchlist', 'watching', 'watched', 'paused', 'abandoned'] && x.favorite is bool && optRating('rating')
+        && optLink(x.poster) && optLink(x.backdrop) && x.people is list && x.cast is list && x.genres is list && x.tags is list
+        && x.seasons is list && x.seen is list && services(x.known);
+    }
+    function validViewing() {
+      return only(['titleId', 'date', 'rating', 'rewatch', 'review', 'spoiler', 'place', 'tags', 'season', 'known'])
+        && text('titleId', 40) && optText('date', 10) && optRating('rating') && d().rewatch is bool && optText('review', 200000) && d().spoiler is bool
+        && optText('place', 200) && strings('tags', 60) && optNum('season', 0, 1000) && services(d().known);
+    }
+    function validScreenList() {
+      return only(['name', 'description', 'titleIds', 'watchlist', 'visibility'])
+        && text('name', 200) && d().name.size() > 0 && optText('description', 5000) && strings('titleIds', 5000) && d().watchlist is bool && d().visibility in ['home', 'normal'];
+    }
+    function validScreenNote() {
+      return only(['titleId', 'kind', 'text', 'time', 'date', 'tags'])
+        && text('titleId', 40) && d().kind in ['note', 'quote'] && text('text', 200000) && optText('time', 40) && text('date', 10) && strings('tags', 60);
+    }
+    function validScreenPreferences() {
+      return d().keys().hasOnly(['displayName', 'theme', 'motion', 'sort', 'dir', 'yearlyGoal', 'tmdbKey', 'letterboxdUser'].concat(meta()));
+    }
+
     match /users/{uid} {
       match /books/{id} {
         allow read: if owner(uid);
@@ -138,6 +170,30 @@ service cloud.firestore {
       match /coverThumbs/{id} {
         allow read, delete: if owner(uid);
         allow create, update: if owner(uid) && validImage(48 * 1024);
+      }
+      match /screenTitles/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validTitle());
+      }
+      match /viewings/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validViewing());
+      }
+      match /screenLists/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validScreenList());
+      }
+      match /screenNotes/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validScreenNote());
+      }
+      match /screenConflicts/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && versioned() && (tombstone() || validConflict());
+      }
+      match /screenPreferences/{id} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && id == 'main' && versioned() && validScreenPreferences();
       }
       // Aucune autre collection n'est accessible. Les documents se marquent « supprimés » au lieu de disparaître,
       // pour que tous les appareils apprennent la suppression.

@@ -41,6 +41,8 @@ jobs:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
           VITE_GOOGLE_BOOKS_KEY: ${{ vars.VITE_GOOGLE_BOOKS_KEY }}
+          VITE_TMDB_KEY: ${{ vars.VITE_TMDB_KEY }}
+          VITE_LETTERBOXD_FEED: https://raw.githubusercontent.com/${{ github.repository }}/donnees-letterboxd/letterboxd.json
       - run: npm run check:free
       - uses: actions/upload-pages-artifact@v3
         with:

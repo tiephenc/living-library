@@ -15,8 +15,11 @@ export function equal(a: unknown, b: unknown): boolean {
 }
 
 /** Ensembles sans ordre significatif : ajouts et retraits des deux côtés se cumulent. */
-const SET_FIELDS = new Set(["tags", "genres", "collectionIds"]);
-const ORDERED_FIELDS = new Set(["bookIds"]);
+const SET_FIELDS = new Set(["tags", "genres", "collectionIds", "seen", "known"]);
+const ORDERED_FIELDS = new Set(["bookIds", "titleIds"]);
+
+/** Relevés automatiques d'un catalogue : la lecture la plus récente l'emporte, il n'y a rien à départager. */
+const CATALOG_FIELDS = new Set(["refreshedAt", "seasons", "lastAired", "nextAir", "poster", "backdrop", "cast"]);
 
 function mergeSet(base: string[], mine: string[], theirs: string[]): string[] {
   const removed = new Set(base.filter((x) => !mine.includes(x)));
@@ -46,7 +49,7 @@ export function mergePatch(remote: Fields, patch: Fields, base: Fields): MergeRe
   for (const [field, mine] of Object.entries(patch)) {
     const theirs = remote[field] ?? null;
     if (equal(theirs, mine)) continue;
-    if (equal(theirs, base[field])) { out.write[field] = mine; continue; }
+    if (equal(theirs, base[field]) || CATALOG_FIELDS.has(field)) { out.write[field] = mine; continue; }
     const arrays = [base[field] ?? [], mine, theirs];
     if (arrays.every(Array.isArray)) {
       const [b, m, t] = arrays as [string[], string[], string[]];

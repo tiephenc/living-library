@@ -72,7 +72,7 @@ export async function addBook(data: BookInput): Promise<string> {
   return id;
 }
 /** Mise en ligne de la séparation entre la bibliothèque et les envies. */
-export const WISHES_SINCE = Date.parse("2026-12-25T16:00:00Z");
+export const WISHES_SINCE = Date.parse("2026-12-25T16:20:00Z");
 /**
  * Avant cette date, « À lire » enregistrait le livre comme possédé, alors qu'il s'agissait d'une envie.
  * Ces fiches sont corrigées une fois : la correction change leur date, qui les met hors d'atteinte ensuite.

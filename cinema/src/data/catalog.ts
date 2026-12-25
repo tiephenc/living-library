@@ -24,7 +24,7 @@ async function request(url: string, headers: Record<string, string>, signal?: Ab
   if (!res.ok) throw new HttpError(res.status);
   return res.json();
 }
-function get(url: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Json> {
+export function get(url: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Json> {
   const known = memory.get(url);
   if (known) return known;
   const p = request(url, headers, signal);
@@ -41,7 +41,7 @@ const country = (code?: string | null) => { try { return code ? new Intl.Display
 
 // ───────────── TMDB ─────────────
 
-function tmdb(path: string, key: string, params: Record<string, string> = {}, signal?: AbortSignal) {
+export function tmdb(path: string, key: string, params: Record<string, string> = {}, signal?: AbortSignal) {
   // Deux formes de clé : « API Key » (dans l'adresse) ou « Read Access Token » (dans l'en-tête).
   const token = key.startsWith("eyJ"), q = new URLSearchParams({ language: "fr-FR", ...params, ...(token ? {} : { api_key: key }) });
   return get(`https://api.themoviedb.org/3/${path}?${q}`, token ? { Authorization: `Bearer ${key}` } : {}, signal);
@@ -102,7 +102,7 @@ export function fromWikidata(e: Json, names: Record<string, Json>): Found {
     poster: file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=500` : null, source: "Wikidata",
   };
 }
-async function searchWikidata(text: string, signal?: AbortSignal): Promise<Found[]> {
+export async function searchWikidata(text: string, signal?: AbortSignal): Promise<Found[]> {
   // P4947 = identifiant TMDB d'un film : écarte les livres, les personnes et les lieux du même nom.
   const hits = await get(`${WD}action=query&list=search&srlimit=12&srsearch=${encodeURIComponent(text.startsWith("haswbstatement:") ? text : `${text} haswbstatement:P4947`)}`, {}, signal);
   const ids: string[] = (hits.query?.search ?? []).map((h: Json) => h.title);

@@ -1,6 +1,6 @@
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
-import { PASSWORD } from "./helpers";
+import { PASSWORD, quiet } from "./helpers";
 
 export const zip = (files: Record<string, string>) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));
 const svg = (hue: number, w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${hue} 45% 45%)"/><stop offset="1" stop-color="hsl(${hue + 50} 50% 16%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.65}" cy="${h * 0.35}" r="${w * 0.16}" fill="hsl(${hue + 30} 70% 75%)"/></svg>`;
@@ -27,6 +27,8 @@ export async function catalogs(context: BrowserContext) {
     if (p.endsWith("/watch/providers")) return json({ results: { FR: { link: "https://www.themoviedb.org/movie/1/watch?locale=FR", flatrate: [{ provider_name: "Arte" }], rent: [{ provider_name: "LaCinetek" }] } } });
     if (p.endsWith("/recommendations")) return json({ results: FILMS.slice(0, 6).map(film) });
     if (/^tv\/70523$/.test(p)) return json({ ...show, genres: [{ name: "Science-Fiction" }], seasons: [{ season_number: 1, episode_count: 3 }, { season_number: 2, episode_count: 3 }], episode_run_time: [], last_episode_to_air: { season_number: 2, episode_number: 2, air_date: day(-3), name: "Deux", runtime: 52 }, next_episode_to_air: { season_number: 2, episode_number: 3, air_date: day(4), name: "La fin" }, created_by: [{ name: "Baran bo Odar" }], external_ids: { tvdb_id: 334824, imdb_id: "tt5753856" }, origin_country: ["DE"], credits: { cast: [{ name: "Louis Hofmann" }] } });
+    if (p.startsWith("discover/movie")) return json({ results: u.searchParams.has("primary_release_date.gte") ? [{ ...film(FILMS[4]!), id: 777, title: "Dune, troisième partie", original_title: "Dune: Part Three", release_date: day(-7), genre_ids: [878], vote_average: 8.1, vote_count: 900 }] : FILMS.slice(5).map((f) => ({ ...film(f), genre_ids: [18], vote_average: 8, vote_count: 3000 })) });
+    if (p.startsWith("discover/") || p.startsWith("search/person")) return json({ results: [] });
     const s = p.match(/^tv\/70523\/season\/(\d)$/);
     if (s) return json({ episodes: [1, 2, 3].map((e) => ({ episode_number: e, name: `Épisode ${s[1]}.${e}`, air_date: day(Number(s[1]) === 2 ? -10 + (e - 1) * 7 : -400) })) });
     return r.fulfill({ status: 404, json: {}, headers: { "access-control-allow-origin": "*" } });
@@ -34,6 +36,7 @@ export async function catalogs(context: BrowserContext) {
 }
 export async function cinema(browser: Browser, email: string, mode: "up" | "in", options: BrowserContextOptions = {}) {
   const context = await browser.newContext({ baseURL: "http://127.0.0.1:4173", locale: "fr-FR", timezoneId: "Europe/Paris", viewport: { width: 1440, height: 900 }, serviceWorkers: "block", ...options });
+  await quiet(context);
   await catalogs(context);
   const page = await context.newPage(), errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${e.message}\n${e.stack}`));

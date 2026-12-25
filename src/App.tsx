@@ -15,10 +15,10 @@ import { UpdateNotice } from "./views/UpdateNotice";
 
 const pages = {
   Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"),
-  Stats: () => import("./views/Stats"), Search: () => import("./views/Search"), Settings: () => import("./views/Settings"),
+  Stats: () => import("./views/Stats"), Search: () => import("./views/Search"), Settings: () => import("./views/Settings"), Discover: () => import("./views/Discover"),
 };
 const Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook);
-const Stats = lazy(pages.Stats), Search = lazy(pages.Search), Settings = lazy(pages.Settings);
+const Stats = lazy(pages.Stats), Search = lazy(pages.Search), Settings = lazy(pages.Settings), Discover = lazy(pages.Discover);
 /** Les écrans secondaires sont chargés dès que l'accueil est posé : une coupure réseau ne peut plus en bloquer un. */
 const preload = () => Object.values(pages).forEach((load) => load().catch(() => {}));
 
@@ -86,6 +86,7 @@ function LibraryApp({ uid, email }: { uid: string; email: string }) {
     collection: () => <LibraryView collectionId={route.id} />,
     carnet: () => <Notebook />,
     statistiques: () => <Stats year={Number(route.id) || null} />,
+    decouvrir: () => <Discover />,
     recherche: () => <Search />,
     reglages: () => <Settings />,
   };

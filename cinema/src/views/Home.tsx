@@ -9,6 +9,7 @@ import { libraryName } from "../data/library";
 import { candidates, computeStats, draw, duration, episodeLabel, peopleLabel, progress } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster, Tile } from "../ui/poster";
+import { TitleIdeas } from "./TitleIdeas";
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Dernière séance" : h < 12 ? "Bonjour" : h < 18 ? "Bon après‑midi" : "Bonsoir"; };
 
@@ -74,6 +75,7 @@ export default function Home() {
             <Button icon="check" aria-label={`Marquer ${episodeLabel(p.next!)} de ${t.title} comme vu`} onClick={async () => { await markSeen(t, [[p.next!.s, p.next!.e]], true); toast(`${t.title} : ${episodeLabel(p.next!)} vu`, { label: "Annuler", run: () => void markSeen(t, [[p.next!.s, p.next!.e]], false) }); }}>Vu</Button></li>)}</ul></section>
       )}
       {d.wish.length > 0 && <Row title="À voir" href="#/watchlists" more="Toute la watchlist" titles={d.wish} />}
+      {titles.length > 0 && <TitleIdeas />}
       {(d.recent.length > 0 || s.viewings + s.episodes > 0) && (
         <div className="columns">
           <section><header className="section-head"><h2>Dernières séances</h2><a href="#/journal">Le journal</a></header>

@@ -161,3 +161,14 @@ Sous `users/{uid}/` : `screenTitles`, `viewings`, `screenLists`, `screenNotes`, 
 Firestore arrête une règle après 1 000 opérations par écriture. Un test vérifie qu'il reste de la marge : relancez `npm run test:rules` après tout ajout de champ.
 
 Sources : This product uses the TMDB API but is not endorsed or certified by TMDB. Séries : TVmaze (CC BY-SA). Films : Wikidata (CC0). Plateformes : JustWatch.
+
+## 7. Découvrir : les recommandations
+
+La page « Découvrir » et la rangée « Pour vous » de l'accueil proposent des nouveautés et des œuvres à découvrir dans la bibliothèque et le cinéma, d'après vos notes, vos coups de cœur, ce que vous terminez, souhaitez ou abandonnez. Chaque idée dit pourquoi elle est là. Les autres collections comptent aussi, moins que celle où l'on se trouve, et les adaptations relient livres et films.
+
+- `src/domain/taste.ts` : profil de goûts et classement, sans réseau. Une note se lit selon votre moyenne ; au plus deux œuvres par personne et trois par raison.
+- `src/data/discover-books.ts` : Open Library, BnF, Google Books si sa clé est là, Wikidata pour les livres à l'origine d'un film.
+- `cinema/src/data/discover.ts` : TMDB avec la clé ; sinon TVmaze et Wikidata, moins riches pour les films.
+- `src/data/discover.ts` et `src/ui/discover.tsx` : mémoire, page et rangée communes. Une nouvelle application fournit sa recherche et ses gestes d'ajout.
+
+Tout est gratuit et calculé dans le navigateur. Les catalogues sont relus une fois par jour, quand vos œuvres préférées changent, ou à la demande. Rien n'est écrit dans Firestore : « Pas pour moi » vaut pour l'appareil où vous l'avez dit. Si une autre collection n'a jamais été ouverte sur l'appareil, ses 400 premières fiches au plus sont lues dans Firestore, une fois par semaine.

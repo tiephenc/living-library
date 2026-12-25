@@ -32,7 +32,7 @@ export interface Candidate {
   workKey?: string;
   sources: string[];
 }
-export interface Query { text: string; isbn: string | null; apiKey: string | null }
+export interface Query { text: string; isbn: string | null; apiKey: string | null; /** Les parutions les plus récentes d'abord (Google Books). */ newest?: boolean }
 export interface Provider {
   name: string;
   search(q: Query, signal: AbortSignal): Promise<Candidate[]>;
@@ -49,9 +49,9 @@ async function get(url: string, signal?: AbortSignal): Promise<Response> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res;
 }
-const getJson = async (url: string, signal?: AbortSignal): Promise<Json> => (await get(url, signal)).json();
+export const getJson = async (url: string, signal?: AbortSignal): Promise<Json> => (await get(url, signal)).json();
 
-const LANG3: Record<string, string> = {
+export const LANG3: Record<string, string> = {
   fre: "fr", fra: "fr", eng: "en", spa: "es", ita: "it", ger: "de", jpn: "ja", por: "pt", rus: "ru", chi: "zh", kor: "ko",
   ara: "ar", dut: "nl", lat: "la", gre: "el", grc: "el", vie: "vi", pol: "pl", swe: "sv", tur: "tr", bre: "br",
 };
@@ -95,14 +95,16 @@ const openLibrary: Provider = {
 /** Clé publique du site, limitée à l'API Books et à l'adresse de l'application. Sans clé, Google refuse toute recherche. */
 const SITE_KEY: string | null = import.meta.env.VITE_GOOGLE_BOOKS_KEY || null;
 
-const googleBooks: Provider = {
+export const googleKey = (own: string | null) => own ?? SITE_KEY;
+
+export const googleBooks: Provider = {
   name: "Google Books",
   copyable: false,
   accepts: ({ apiKey }) => Boolean(apiKey ?? SITE_KEY),
-  async search({ text, isbn, apiKey }, signal) {
+  async search({ text, isbn, apiKey, newest }, signal) {
     const ask = (q: string, extra = "") => getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books&country=FR${extra}&key=${encodeURIComponent((apiKey ?? SITE_KEY)!)}`, signal);
     // Google favorise l'anglais : une seconde demande limitée au français fait remonter les éditions françaises.
-    const answers = isbn ? [await ask(`isbn:${isbn}`)] : await Promise.all([ask(text, "&langRestrict=fr"), ask(text)]);
+    const answers = newest ? [await ask(text, "&langRestrict=fr&orderBy=newest")] : isbn ? [await ask(`isbn:${isbn}`)] : await Promise.all([ask(text, "&langRestrict=fr"), ask(text)]);
     return answers.flatMap((d) => d.items ?? []).map(({ volumeInfo: v }: Json): Candidate => {
       const id = v.industryIdentifiers?.find((i: Json) => i.type === "ISBN_13")?.identifier;
       const url = v.imageLinks?.thumbnail?.replace("http:", "https:").replace("&edge=curl", "");
@@ -153,6 +155,11 @@ export function bnfQuery(text: string, isbn: string | null): string {
 const toIsbn10 = (isbn13: string) => {
   const s = isbn13.slice(3, 12), r = (11 - ([...s].reduce((n, c, i) => n + Number(c) * (10 - i), 0) % 11)) % 11;
   return s + (r === 10 ? "X" : r);
+};
+/** Livres d'un auteur entrés récemment à la BnF, rééditions comprises. Sans clé, et bien plus complet que les autres pour la France. */
+export const bnfRecent = async (author: string, since: number, signal: AbortSignal) => {
+  const q = `bib.author all "${keywords(author).join(" ")}" and bib.doctype any "a" and bib.language any "fre" and bib.publicationdate >= "${since}"`;
+  return parseBnf(await (await get(`https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=20&query=${encodeURIComponent(q)}`, signal)).text());
 };
 const bnf: Provider = {
   name: "BnF",
@@ -245,6 +252,14 @@ const withCovers = (c: Candidate, covers: CoverChoice[]): Candidate => {
 };
 /** « 2012-02-03T00:00 » ou « Feb 04, 2021 » : une date courte, sinon l'année. */
 export const tidyDate = (s: string | undefined) => s?.match(/^\d{4}(-\d{2}){0,2}/)?.[0] ?? s?.match(/\d{4}/)?.[0];
+/** « 川端康成 » : un autre nom, écrit en lettres latines, est préféré. */
+export function latinName(name: string | undefined, others: string[] = []): string | undefined {
+  if (!name || /\p{Script=Latin}/u.test(name)) return name;
+  const found = others.filter((x) => /^[\p{Script=Latin}\s.'’-]+(, [\p{Script=Latin}\s.'’-]+)?$/u.test(x) && /\s/.test(x)).map((x) => x.split(", ").reverse().join(" "));
+  // La graphie la plus répandue : celle dont les mots reviennent le plus souvent dans la liste.
+  const all = found.map((x) => normalize(x).split(/\s+/)), common = (x: string) => mean(normalize(x).split(/\s+/).map((w) => all.filter((o) => o.includes(w)).length));
+  return (found.sort((a, b) => common(b) - common(a))[0] ?? name).replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
+}
 const latin = (c: Candidate) => c.authors.length > 0 && c.authors.every((a) => /\p{Script=Latin}/u.test(a));
 const volume = (s: string) => /(tome|vol\.?|volume|t|#)\s*\d+\b|\b\d{1,3}$/i.test(s);
 

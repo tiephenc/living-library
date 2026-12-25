@@ -19,8 +19,8 @@ import { Shell } from "./views/Shell";
 import TitleView from "./views/TitleView";
 import Watchlists from "./views/Watchlists";
 
-const pages = { Series: () => import("./views/Series"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings") };
-const Series = lazy(pages.Series), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings);
+const pages = { Series: () => import("./views/Series"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings"), Discover: () => import("./views/Discover") };
+const Series = lazy(pages.Series), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings), Discover = lazy(pages.Discover);
 
 const Splash = ({ text = "La lumière baisse…" }) => <div className="splash"><CinemaMark size={56} /><p className="aside">{text}</p></div>;
 const BRAND = { mark: <CinemaMark size={46} />, name: <>The Living<br />Cinema</>, enter: "Entrer dans la salle", found: "Ouvrir votre cinéma" };
@@ -88,7 +88,7 @@ function CinemaApp({ uid, email }: { uid: string; email: string }) {
     : <Splash text={navigator.onLine ? "Votre collection arrive sur cet appareil…" : "Première ouverture : une connexion est nécessaire."} />;
   const views: Record<string, () => React.ReactNode> = {
     accueil: () => <Home />, collection: () => <Collection key={route.path} />, titre: () => <TitleView key={route.id} id={route.id} />, watchlists: () => <Watchlists />, liste: () => <Watchlists listId={route.id} />,
-    series: () => <Series />, journal: () => <Journal />, classements: () => <Rankings />, carnet: () => <Notebook />, statistiques: () => <Stats year={Number(route.id) || null} />, echanges: () => <Exchange />, reglages: () => <Settings />,
+    series: () => <Series />, journal: () => <Journal />, classements: () => <Rankings />, carnet: () => <Notebook />, statistiques: () => <Stats year={Number(route.id) || null} />, decouvrir: () => <Discover />, echanges: () => <Exchange />, reglages: () => <Settings />,
   };
   return (
     <Context.Provider value={value}>

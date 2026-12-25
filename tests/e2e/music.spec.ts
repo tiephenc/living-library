@@ -104,7 +104,7 @@ for (const theme of ["Jour", "Nuit"]) test(`musique : accessibilité (WCAG AA) e
     found.push(...r.violations.map((v) => `${name} : ${v.id}, ${v.nodes.length} élément(s), ex. ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message ?? v.nodes[0]!.failureSummary}`));
     for (const width of theme === "Nuit" ? [320, 393] : [1440]) { await page.setViewportSize({ width, height: 852 }); found.push(...(await inspect(page)).filter((x) => theme === "Nuit" || x.startsWith("débordement")).map((x) => `${name} à ${width} px : ${x}`)); }
   };
-  for (const p of ["accueil", "albums", "album/a0", "album/a7", "vinyles", "vinyles?vue=wanted", "journal", "classements", "artiste/Joni%20Mitchell", "listes", "liste/l0", "statistiques", `statistiques/${new Date().getFullYear()}`, "echanges", "reglages"]) { await go(page, p); await page.waitForTimeout(400); await check(p); }
+  for (const p of ["accueil", "albums", "album/a0", "album/a7", "vinyles", "vinyles?vue=wanted", "journal", "classements", "artiste/Joni%20Mitchell", "listes", "liste/l0", "statistiques", `statistiques/${new Date().getFullYear()}`, "echanges", "reglages"]) { await go(page, p); await page.waitForTimeout(400); await expect(page).toHaveURL(/\/music\//); await check(p); }
   await go(page, "vinyles"); await page.getByRole("radio", { name: "Étagères" }).click(); await page.waitForTimeout(400); await check("étagères");
   await go(page, "album/a4"); await page.getByRole("button", { name: "Un autre exemplaire" }).click(); await page.waitForTimeout(500); await check("exemplaire"); await page.keyboard.press("Escape");
   expect([...new Set(found)]).toEqual([]); expect(errors).toEqual([]);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { Pressing, RecordFormat, ShelfGroup } from "../../../src/domain/music";
 import { isLight } from "../../../src/domain/dimensions";
 import { hash, plural } from "../../../src/domain/text";
@@ -43,6 +43,7 @@ export default function Records() {
       {!source.length ? <Empty plant="fig" title={tab === "wanted" ? "Aucun disque recherché" : tab === "lent" ? "Tous vos disques sont là" : "Le meuble est vide"}>{tab === "lent" ? <p>Prêtez un disque depuis la fiche de son album : vous saurez toujours chez qui il est.</p> : <><p>{tab === "wanted" ? "Notez ici les disques à trouver, vous aurez la liste sous la main chez le disquaire." : "Scannez le code-barres d’une pochette, ou reprenez votre collection Discogs."}</p><div className="row"><Button kind="primary" icon="plus" onClick={add}>Ajouter un disque</Button>{tab === "owned" && <a className="btn btn-plain" href="#/echanges">Importer de Discogs</a>}</div></>}</Empty>
         : !shown.length ? <Empty title="Aucun disque ne correspond"><Button onClick={() => { setQuery(""); setFormat(null); }}>Tout afficher</Button></Empty>
         : prefs.recordView === "sleeves" ? <><div className="grid grid-records">{shown.slice(0, n).map((x) => <RecordTile key={x.record.id} {...x} />)}</div>{sentinel}</>
+        : prefs.shelfGroup === "artist" ? <div className="record-row">{groupShelf(shown, "artist").map((g) => <Fragment key={g.name}><span className="record-tab" role="heading" aria-level={2}>{g.name}</span>{g.items.map((x) => <span key={x.record.id} className="record-slot"><Spine {...x} /></span>)}</Fragment>)}</div>
         : groupShelf(shown, prefs.shelfGroup).map((g) => <section key={g.name} className="record-shelf"><h2>{g.name}<small>{plural(g.items.length, "disque")}</small></h2><div className="record-row">{g.items.map((x) => <span key={x.record.id} className="record-slot"><Spine {...x} /></span>)}</div></section>)}
     </>
   );

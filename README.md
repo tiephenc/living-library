@@ -9,6 +9,8 @@ Bibliothèque personnelle, journal de lecture et carnet, synchronisés entre iPh
 
 Le dépôt contient aussi **The Living Cinema** (dossier `cinema/`), son jumeau pour les films et les séries, publié dans le sous-dossier `/cinema/` du site. Voir la partie 6.
 
+Et **The Living Records** (dossier `music/`), pour les albums et les vinyles, publié dans `/music/`. Voir la partie 7.
+
 ## 1. Mettre en service
 
 > **Fait le 24 décembre 2026** : les étapes 1 à 9 sont réalisées sur le projet Firebase `the-living-library-e2b27` (forfait Spark, base en `europe-west1`). Il reste les étapes 10 à 12. Les autres servent à refaire l'installation.
@@ -172,3 +174,29 @@ Le logo des applications vient d'un seul tracé, [`src/ui/emblem.mjs`](src/ui/em
 Firestore arrête une règle après 1 000 opérations par écriture. Un test vérifie qu'il reste de la marge : relancez `npm run test:rules` après tout ajout de champ.
 
 Sources : This product uses the TMDB API but is not endorsed or certified by TMDB. Séries : TVmaze (CC BY-SA). Films : Wikidata (CC0). Plateformes : JustWatch.
+
+## 7. The Living Records
+
+Adresse : <https://tiephenc.github.io/living-library/music/>. Troisième application, pour les albums et les vinyles : même compte, même projet Firebase, base locale et cache distincts. Le moteur de synchronisation, les composants et les styles viennent de `src/`.
+
+### À faire une fois
+
+1. Republier `firestore.rules` dans la console Firebase (partie 1). Sans cela, la musique reste sur l'appareil et ne se synchronise pas.
+2. Facultatif : dans **Discogs et imports**, saisir son pseudo Discogs pour reprendre une collection publique.
+3. Facultatif : dans **Réglages > Catalogues**, coller un jeton personnel Discogs (gratuit) pour chercher aussi les pressages et les codes-barres chez Discogs.
+
+### Ce qu'on y fait
+
+- **Albums** : recherche, statut, note par demi-étoile, note de chaque titre, moyenne proposée sans être imposée, titres préférés, listes et tags.
+- **Journal** : une écoute a une date, un support, une note et une critique.
+- **Vinyles** : pressage, couleur, état, prix, disquaire, rangement, prêts et disques recherchés ; vue en pochettes ou en étagères ; ajout par code-barres.
+- **Statistiques** : l'essentiel, au total et par année.
+- **Liens** : un album peut être relié à un livre, à un film ou à une série ; la fiche d'en face le montre sous « À écouter ».
+
+### Catalogues
+
+[MusicBrainz](https://musicbrainz.org) et [Cover Art Archive](https://coverartarchive.org), sans clé ni compte. MusicBrainz accepte une requête par seconde : tout appel passe par la file de `music/src/data/catalog.ts`. Discogs interdit de conserver ses images et ses prix : ils ne sont jamais enregistrés. Imports : profil Discogs, fichier CSV Discogs ou Rate Your Music. Une note ou une fiche existante n'est jamais remplacée.
+
+### Données et développement
+
+Sous `users/{uid}/` : `musicAlbums`, `musicListens`, `musicRecords`, `musicLists`, `musicPreferences/main`, `musicConflicts`. Types dans [`src/domain/music.ts`](src/domain/music.ts). En local : `npm run emulators`, puis `npm run dev:music` et l'adresse `/music/`.

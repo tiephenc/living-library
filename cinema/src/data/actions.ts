@@ -1,11 +1,10 @@
 /** Écritures de The Living Cinema. Tout passe par `change` : base locale et file d'envoi dans une même transaction. */
-import type { Entity, EntityMap } from "../../../src/domain/types";
-import type { ScreenEntityName, ScreenList, ScreenNote, ScreenPreferences, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
-import type { Table } from "dexie";
+import type { Entity } from "../../../src/domain/types";
+import type { ScreenList, ScreenNote, ScreenPreferences, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
 import { colorFor } from "../../../src/domain/dimensions";
 import { hash, isoDate, normalize, uid } from "../../../src/domain/text";
-import { change, notify, remove } from "../../../src/data/actions";
-import { local, type PendingOp } from "../../../src/data/db";
+import { change, remove } from "../../../src/data/actions";
+import { local } from "../../../src/data/db";
 import { airedEpisodes, parseSeen, seenEntry, statusFromSeen } from "../domain/logic";
 
 type Data<T> = Omit<T, keyof Entity>;
@@ -121,15 +120,4 @@ export async function saveNote(d: Partial<Data<ScreenNote>> & { titleId: string 
 export const DEFAULT_PREFS: Data<ScreenPreferences> = { displayName: null, theme: "auto", motion: "auto", sort: "added", dir: "desc", yearlyGoal: null, tmdbKey: null, letterboxdUser: null, topFilms: [] };
 export const savePrefs = (p: Partial<Data<ScreenPreferences>>) => change("screenPreferences", "main", p);
 
-/** Ajout en nombre (import, restauration) : une seule transaction locale. Les identifiants doivent être nouveaux. */
-export async function bulkAdd<K extends ScreenEntityName>(coll: K, rows: (Data<EntityMap[K]> & { id: string; createdAt?: number })[]) {
-  if (!rows.length) return;
-  const db = local(), table = db.entity(coll) as unknown as Table<Entity, string>, now = Date.now(), ops: PendingOp[] = [];
-  const entities = rows.map((r, i) => {
-    const { id, createdAt, ...rest } = r as unknown as { id: string; createdAt?: number } & Record<string, unknown>, data = { ...rest, deleted: false };
-    ops.push({ opId: uid(), coll, id, patch: data, base: Object.fromEntries(Object.keys(data).map((k) => [k, null])), baseRev: 0, at: now });
-    return { ...data, id, createdAt: createdAt ?? now + i, updatedAt: now, rev: 0 };
-  });
-  await db.transaction("rw", table, db.outbox, async () => { await table.bulkPut(entities); await db.outbox.bulkAdd(ops); });
-  notify();
-}
+export { bulkAdd } from "../../../src/data/bulk";

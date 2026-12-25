@@ -40,7 +40,7 @@ export interface CoverOp {
 export interface Space {
   prefix: string;
   names: EntityName[];
-  conflicts: "conflicts" | "screenConflicts";
+  conflicts: "conflicts" | "screenConflicts" | "musicConflicts";
   stores: Record<string, string>;
   /** Champs ajoutés après coup : vides, ils ne sont pas envoyés, pour ne rien demander à des règles plus anciennes. */
   optional?: string[];

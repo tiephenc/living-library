@@ -10,8 +10,8 @@ export class Boundary extends Component<{ children: ReactNode }, { error: Error 
     return (
       <div className="splash" role="alert">
         <h1>Cette page s’est mal ouverte</h1>
-        <p className="aside">Vos livres et vos notes sont toujours là, sur cet appareil.</p>
-        <button type="button" className="button" onClick={() => { location.hash = "#/accueil"; location.reload(); }}>Rouvrir la bibliothèque</button>
+        <p className="aside">Tout ce que vous avez enregistré est toujours là, sur cet appareil.</p>
+        <button type="button" className="button" onClick={() => { location.hash = "#/accueil"; location.reload(); }}>Rouvrir l’application</button>
         <small>{this.state.error.message}</small>
       </div>
     );

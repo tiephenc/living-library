@@ -7,6 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { Kind, ScreenList, Service, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
 import { local } from "../../../src/data/db";
 import { change } from "../../../src/data/actions";
+import { parseCsv, toCsv } from "../../../src/data/csv";
 import { equal } from "../../../src/data/merge";
 import { normalize, uid } from "../../../src/domain/text";
 import { parseSeen, seenEntry, seenMap, statusFromSeen, type Cinema } from "../domain/logic";
@@ -22,30 +23,12 @@ export interface Incoming { service: Service; titles: InTitle[]; lists: { name: 
 
 // ───────────── CSV ─────────────
 
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", quoted = false;
-  const s = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i]!;
-    if (quoted) { if (c !== '"') cell += c; else if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
-    else if (c === '"') quoted = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
-    else if (c === "\n" || c === "\r") { if (c === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-    else cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
 type Row = Record<string, string>;
 const headerKey = (h: string) => normalize(h).replace(/[^a-z0-9]/g, "");
 function table(rows: string[][]): Row[] {
   const head = (rows[0] ?? []).map(headerKey);
   return rows.slice(1).filter((r) => r.some((c) => c.trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])));
 }
-const cellOf = (v: unknown) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-export const toCsv = (head: string[], rows: unknown[][]) => [head, ...rows].map((r) => r.map(cellOf).join(",")).join("\r\n") + "\r\n";
-
 const day = (s?: string): string | null => { const m = s?.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : null; };
 const int = (s?: string) => { const n = Number(s); return s && Number.isInteger(n) && n > 0 ? n : undefined; };
 /** Demi-étoiles sur 5 ; les notes sur 10 sont divisées par deux quand l'échelle est connue. */

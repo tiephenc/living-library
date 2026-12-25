@@ -19,6 +19,7 @@ const NAV: { page: string; icon: IconName; label: string; short: string; also?: 
 /** L’application jumelle, publiée sous la même adresse. */
 export const CINEMA_URL = `${import.meta.env.BASE_URL}cinema/`;
 const MORE: { page: string; icon: IconName; label: string }[] = [
+  { page: "decouvrir", icon: "compass", label: "Découvrir" },
   { page: "statistiques", icon: "chart", label: "Statistiques" },
   { page: "recherche", icon: "search", label: "Recherche" },
   { page: "reglages", icon: "settings", label: "Réglages" },

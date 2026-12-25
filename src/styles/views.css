@@ -194,3 +194,11 @@
 .banner .inline-btn { display: block; min-height: 36px; font-size: 1rem; } .banner > svg { flex: none; }
 .phone .banner + .banner { margin-top: 0; } .phone .banner ~ .view .window, .phone .banner ~ .view .openair { margin-top: 0; }
 .rules-steps { list-style: none; counter-reset: etape; display: grid; gap: 22px; margin-top: 20px; } .rules-steps li { counter-increment: etape; position: relative; padding-left: 40px; } .rules-steps li::before { content: counter(etape); position: absolute; left: 0; top: -4px; font-family: var(--serif); font-weight: 700; font-size: 1.5rem; color: var(--brass); } .rules-steps .btn { margin-top: 10px; }
+/* Découvrir */
+.idea { text-align: left; width: 100%; } .idea .cover { width: 100%; }
+.idea-why { font-family: var(--hand); font-style: italic; font-size: 1rem; line-height: 1.22; color: var(--accent); margin-top: 5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 3.66em; }
+.discover section { margin-bottom: 40px; } .discover-taste { margin-bottom: 18px; font-size: clamp(1.25rem, 1.05rem + .8vw, 1.7rem); } .discover-state { min-height: 26px; margin: 12px 0 20px; } .phone .ideas { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.idea-head { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 20px; align-items: start; } .idea-head h3 { font-family: var(--serif); font-size: 1.4rem; line-height: 1.2; margin-bottom: 6px; }
+.idea-whys { margin: 18px 0; display: grid; gap: 4px; font-family: var(--hand); font-style: italic; font-size: 1.1rem; color: var(--accent); }
+.idea-done { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.almanac .bars { height: 118px; margin: 16px 0 10px; }

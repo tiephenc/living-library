@@ -225,6 +225,12 @@ test("classement personnel : création, ordre au glisser et aux boutons, ordre d
   await page.mouse.move(from.x + 10, from.y - 30, { steps: 5 }); await page.mouse.move(from.x + 10, to.y + 4, { steps: 10 }); await page.mouse.up();
   await expect.poll(async () => (await names())[0]).toBe(before[2]);
   const after = await names();
+  // L'écran précède l'enregistrement de quelques millisecondes, et l'état affiché est encore « synchronisé » : attendre la base locale.
+  const saved = async () => {
+    const titles = new Map((await table<{ id: string; title: string }>(page, "books")).map((b) => [b.id, b.title]));
+    return (await table<{ id: string; bookIds: string[] }>(page, "lists")).find((l) => l.id === "l0")!.bookIds.map((id) => titles.get(id));
+  };
+  await expect.poll(saved).toEqual(after);
   await synced(page);
   await page.reload();
   await expect(page.locator(".sortable li").first()).toBeVisible();

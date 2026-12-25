@@ -110,7 +110,7 @@ describe("couvertures", () => {
 describe("The Living Cinema", () => {
   const title = (over = {}, rev = 1) => ({ ...titleDefaults({ kind: "film", title: "Ran" }), ...meta(rev), ...over });
   const full = {
-    screenTitles: title({ kind: "series", year: 1985, people: ["Akira Kurosawa"], poster: "https://image.tmdb.org/t/p/w500/x.jpg", tmdbId: 11645, imdbId: "tt0089881", tvdbId: 1, tvmazeId: 2, originalTitle: "乱", overview: "Un roi.", country: "Japon", runtime: 50, backdrop: "https://image.tmdb.org/t/p/w1280/x.jpg", nextAir: { s: 1, e: 2, date: null, name: null }, trashedAt: 1766600000000, rating: 4.5, seasons: [{ n: 1, count: 10 }], lastAired: { s: 1, e: 1, date: "2026-01-01", name: "Un" }, seen: ["1:1:2026-01-01"], book: { id: "b", title: "Le Roi Lear", author: "Shakespeare" }, known: ["letterboxd", "bingers"], refreshedAt: 1766600000000 }),
+    screenTitles: title({ kind: "series", year: 1985, people: ["Akira Kurosawa"], poster: "https://image.tmdb.org/t/p/w500/x.jpg", tmdbId: 11645, imdbId: "tt0089881", tvdbId: 1, tvmazeId: 2, originalTitle: "乱", overview: "Un roi.", country: "Japon", runtime: 50, backdrop: "https://image.tmdb.org/t/p/w1280/x.jpg", nextAir: { s: 1, e: 2, date: null, name: null }, trashedAt: 1766600000000, rating: 4.5, seasons: [{ n: 1, count: 10 }], lastAired: { s: 1, e: 1, date: "2026-01-01", name: "Un" }, seen: ["1:1:2026-01-01"], book: { id: "b", title: "Le Roi Lear", author: "Shakespeare" }, known: ["letterboxd", "bingers"], disc: "dvd", refreshedAt: 1766600000000 }),
     viewings: { ...viewingDefaults({ titleId: "t", date: "2026-01-01", rating: 4, known: ["letterboxd"] }), ...meta() },
     screenLists: { name: "Pluie", description: null, titleIds: ["t"], watchlist: true, visibility: "home", ...meta() },
     screenNotes: { titleId: "t", kind: "quote", text: "Le vent.", time: "01:02", date: "2026-01-01", tags: [], ...meta() },
@@ -131,6 +131,10 @@ describe("The Living Cinema", () => {
     const db = tight.authenticatedContext("alice").firestore() as unknown as Firestore;
     await assertSucceeds(setDoc(doc(db, "users/alice/screenTitles/x"), full.screenTitles));
     await tight.cleanup();
+  });
+  it("accepte un disque connu, refuse un autre format", async () => {
+    await assertSucceeds(setDoc(mine("screenTitles/x"), { ...full.screenTitles, disc: "bluray" })); await assertSucceeds(setDoc(mine("screenTitles/y"), { ...full.screenTitles, disc: null }));
+    await assertFails(setDoc(mine("screenTitles/z"), { ...full.screenTitles, disc: "vhs" }));
   });
   it("accepte la note d’un épisode, et un visionnage antérieur à ce champ", async () => {
     const { episode: _e, ...before } = full.viewings;

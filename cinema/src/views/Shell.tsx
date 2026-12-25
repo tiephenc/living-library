@@ -3,6 +3,7 @@ import { plural } from "../../../src/domain/text";
 import { Icon, type IconName } from "../../../src/ui/icons";
 import { IconButton, Sheet, useDesktop } from "../../../src/ui/kit";
 import { Plant } from "../../../src/ui/flora";
+import { SyncProblem } from "../../../src/views/RulesNotice";
 import { go, useRoute } from "../../../src/ui/router";
 import { SyncMark } from "../../../src/views/Shell";
 import { LIBRARY_URL } from "../data/library";
@@ -27,7 +28,7 @@ const MORE: { page: string; icon: IconName; label: string }[] = [
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { openAdd, lists, conflicts, status } = useCinema();
+  const { openAdd, lists, conflicts, status, engine } = useCinema();
   const route = useRoute(), desktop = useDesktop();
   const [menu, setMenu] = useState(false);
   const current = (n: { page: string; also?: string[] }) => (n.page === route.page || n.also?.includes(route.page) ? "page" : undefined);
@@ -45,7 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const body = (
     <main className="main" id="contenu">
       {conflicts.length > 0 && route.page !== "reglages" && <a className="banner" href="#/reglages?section=conflits"><Icon name="alert" size={18} />{plural(conflicts.length, "modification")} {conflicts.length > 1 ? "existent" : "existe"} en deux versions. Choisir</a>}
-      {status.state === "error" && status.message && <p className="banner banner-error" role="alert"><Icon name="alert" size={18} />{status.message}</p>}
+      <SyncProblem status={status} engine={engine} />
       <div key={route.page + route.id} className="view">{children}</div>
     </main>
   );

@@ -12,6 +12,7 @@ export interface Liked {
   /** Date de lecture, de visionnage ou d'écoute, sinon d'ajout (ms). */
   at: number;
   tmdbId?: number | null;
+  year?: number | null;
 }
 export interface Why { text: string; weight: number; /** Origine, pour varier les propositions. */ from: string }
 export interface Candidate<T> {
@@ -98,6 +99,22 @@ export function buildTaste(likes: Liked[], media: Medium[], now = Date.now()): T
   };
 }
 export const favoriteThemes = (t: Taste): Theme[] => THEMES.filter((x) => (t.themes.get(x.key) ?? 0) > 0.12).sort((a, b) => t.themes.get(b.key)! - t.themes.get(a.key)!);
+const cited = (xs: string[]) => xs.map((x) => `« ${x} »`).join(" et ");
+/** Vos œuvres aimées qui portent ce thème : une idée s'appuie toujours sur elles, jamais sur un simple genre à la mode. */
+export const examples = (t: Taste, theme: string, media?: Medium[]) => { const all = t.loved.filter((x) => themesOf(x.like.genres).includes(theme)), near = all.filter((x) => !media || media.includes(x.like.medium)); return cited((near.length ? near : all).slice(0, 2).map((x) => x.like.title)); };
+/** Pourquoi une idée vous irait : d'où elle vient, puis ce qu'elle partage avec vos œuvres aimées. */
+export function reasons(c: Candidate<unknown>, t: Taste): string[] {
+  const out = [...c.whys].sort((a, b) => b.weight - a.weight).slice(0, 2).map((w) => w.text);
+  for (const p of c.people) {
+    const works = t.loved.filter((x) => x.like.people.some((n) => normalize(n) === normalize(p))).slice(0, 2).map((x) => x.like.title);
+    if (works.length && !out.some((o) => works.some((w) => o.includes(w)))) out.push(`Vous aimez ${p} : ${cited(works)}`);
+  }
+  for (const k of themesOf(c.genres).filter((x) => (t.themes.get(x) ?? 0) > 0.12).sort((a, b) => t.themes.get(b)! - t.themes.get(a)!)) {
+    const works = examples(t, k);
+    if (works && !out.some((o) => o.includes(works))) out.push(`Vous aimez ${THEMES.find((x) => x.key === k)!.label} : ${works}`);
+  }
+  return out.slice(0, 4);
+}
 /** Points de départ des recherches : les plus aimées, et quelques autres qui changent chaque jour. */
 export function seeds(t: Taste, media: Medium[], count: number, day: string): Liked[] {
   const mine = t.loved.filter((x) => media.includes(x.like.medium)).map((x) => x.like), fixed = Math.ceil(count * 0.6);

@@ -17,8 +17,8 @@ import Home from "./views/Home";
 import Records from "./views/Records";
 import { Shell } from "./views/Shell";
 
-const pages = { Artist: () => import("./views/Artist"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Lists: () => import("./views/Lists"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings") };
-const Artist = lazy(pages.Artist), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Lists = lazy(pages.Lists), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings);
+const pages = { Discover: () => import("./views/Discover"), Artist: () => import("./views/Artist"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Lists: () => import("./views/Lists"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings") };
+const Discover = lazy(pages.Discover), Artist = lazy(pages.Artist), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Lists = lazy(pages.Lists), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings);
 
 const Splash = ({ text = "Le diamant se pose…" }) => <div className="splash"><Mark size={56} /><p className="aside">{text}</p></div>;
 const BRAND = { mark: <Mark size={46} />, name: <>The Living<br />Records</>, enter: "Entrer dans la discothèque", found: "Ouvrir votre discothèque" };
@@ -72,7 +72,7 @@ function MusicApp({ uid, email }: { uid: string; email: string }) {
     ? <div className="splash" role="alert"><Mark size={56} /><h1>La discothèque est encore fermée</h1><p>{value.status.message}</p></div>
     : <Splash text={navigator.onLine ? "Vos albums arrivent sur cet appareil…" : "Première ouverture : une connexion est nécessaire."} />;
   const views: Record<string, () => React.ReactNode> = {
-    accueil: () => <Home />, albums: () => <Albums key={route.path} />, album: () => <AlbumView key={route.id} id={route.id} />, artiste: () => <Artist key={route.id} name={route.id} />, vinyles: () => <Records />,
+    accueil: () => <Home />, decouvrir: () => <Discover />, albums: () => <Albums key={route.path} />, album: () => <AlbumView key={route.id} id={route.id} />, artiste: () => <Artist key={route.id} name={route.id} />, vinyles: () => <Records />,
     journal: () => <Journal />, classements: () => <Rankings />, listes: () => <Lists />, liste: () => <Lists listId={route.id} />, statistiques: () => <Stats year={Number(route.id) || null} />, echanges: () => <Exchange />, reglages: () => <Settings />,
   };
   return (

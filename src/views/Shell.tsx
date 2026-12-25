@@ -19,6 +19,7 @@ const NAV: { page: string; icon: IconName; label: string; short: string; also?: 
 /** L’application des films et séries, publiée sous la même adresse. */
 export const CINEMA_URL = APPS.cinema;
 const MORE: { page: string; icon: IconName; label: string }[] = [
+  { page: "decouvrir", icon: "compass", label: "Découvrir" },
   { page: "statistiques", icon: "chart", label: "Statistiques" },
   { page: "recherche", icon: "search", label: "Recherche" },
   { page: "reglages", icon: "settings", label: "Réglages" },

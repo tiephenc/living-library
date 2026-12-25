@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addManual, go, newEmail, openBook, restoreSample, sign } from "./helpers";
 
-const PAGES = ["accueil", "bibliotheque", "livre/b0", "journal", "classements", "liste/l0", "collection/c0", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "recherche", "reglages"];
+const PAGES = ["accueil", "decouvrir", "bibliotheque", "livre/b0", "journal", "classements", "liste/l0", "collection/c0", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "recherche", "reglages"];
 
 test("téléphone : aucun débordement, cibles tactiles suffisantes, champs sans zoom iOS", async ({ page }) => {
   await sign(page, newEmail(), "up");

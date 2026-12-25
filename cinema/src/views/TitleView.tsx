@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ScreenNote, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
 import { unique } from "../../../src/domain/filters";
-import { formatDate, normalize, plural, splitList } from "../../../src/domain/text";
+import { formatDate, formatRating, normalize, plural, splitList } from "../../../src/domain/text";
 import { remove, restore } from "../../../src/data/actions";
 import { Heard } from "../../../src/ui/heard";
 import { Icon } from "../../../src/ui/icons";
 import { AutoText, Button, Chip, Datalist, Empty, Field, IconButton, RatingInput, Segmented, Sheet, Stars, useDesktop } from "../../../src/ui/kit";
 import { back, go } from "../../../src/ui/router";
 import { createList, markSeen, rate, saveNote, setStatus, toggleInList, updateTitle } from "../data/actions";
-import { season as loadSeason, similar, whereToWatch, type EpisodeInfo, type Found, type Where } from "../data/catalog";
+import { extras, similar, whereToWatch, type Extras, type Found, type Where } from "../data/catalog";
 import { LIBRARY_URL, libraryBooks, type LibraryBook } from "../data/library";
 import { refresh, stale } from "../data/refresh";
 import { airedEpisodes, duration, episodeLabel, KIND, peopleLabel, progress, seenMap, STATUS } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster } from "../ui/poster";
-import { addFound, sameTitle } from "./AddTitle";
+import { useSeason } from "./EpisodeSheet";
+import { FoundTile } from "./FoundTile";
 import { ViewingForm } from "./ViewingForm";
 
 const statuses = (t: Title): WatchStatus[] => (t.kind === "film" ? ["watchlist", "watched", "abandoned"] : ["watchlist", "watching", "watched", "paused", "abandoned"]);
@@ -30,6 +31,7 @@ export default function TitleView({ id }: { id: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [where, setWhere] = useState<Where | null>(null);
   const [more, setMore] = useState<Found[]>([]);
+  const [credits, setCredits] = useState<Extras | null>(null);
   const mine = useMemo(() => viewings.filter((v) => v.titleId === id).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.createdAt - a.createdAt), [viewings, id]);
   const passages = useMemo(() => notes.filter((n) => n.titleId === id).sort((a, b) => b.createdAt - a.createdAt), [notes, id]);
 
@@ -39,6 +41,7 @@ export default function TitleView({ id }: { id: string }) {
     let alive = true;
     if (t.refreshedAt === null || stale(t)) void refresh(t, prefs.tmdbKey).catch(() => {});
     void whereToWatch(t, prefs.tmdbKey).then((w) => alive && setWhere(w)).catch(() => {});
+    void extras(t, prefs.tmdbKey).then((x) => alive && setCredits(x)).catch(() => {});
     void similar(t, prefs.tmdbKey).then((r) => alive && setMore(r)).catch(() => {});
     return () => { alive = false; };
     // Une seule fois par fiche et par identifiant de catalogue.
@@ -56,7 +59,7 @@ export default function TitleView({ id }: { id: string }) {
     await setStatus(t, s);
     toast(`Statut : ${STATUS[s]}`);
   };
-  const facts = ([[t.kind === "film" ? "Réalisation" : "Création", t.people.join(", ")], ["Avec", t.cast.join(", ")], ["Titre original", t.originalTitle], ["Sortie", t.year], ["Durée", t.runtime && `${duration(t.runtime)}${t.kind === "series" ? " par épisode" : ""}`], ["Pays", t.country], ["Genres", t.genres.join(", ")]] as [string, React.ReactNode][]).filter(([, v]) => v);
+  const facts = ([[t.kind === "film" ? "Réalisation" : "Création", t.people.length && <People names={t.people} />], ["Avec", t.cast.length && <People names={t.cast} />], ...(credits?.crew ?? []).filter((c) => !/Réalisation|Création/.test(c.role!)).slice(0, 4).map((c) => [c.role!, <People names={[c.name]} />] as [string, React.ReactNode]), ["Note du public", credits?.vote && `${formatRating(Math.round(credits.vote.mean * 10) / 10)} sur 5, ${plural(credits.vote.count, "avis", "avis")} (TMDB)`], ["Titre original", t.originalTitle], ["Sortie", t.year], ["Durée", t.runtime && `${duration(t.runtime)}${t.kind === "series" ? " par épisode" : ""}`], ["Pays", t.country], ["Genres", t.genres.join(", ")]] as [string, React.ReactNode][]).filter(([, v]) => v);
   const links = [
     t.kind === "film" && (t.tmdbId || t.imdbId) && ["Letterboxd", t.tmdbId ? `https://letterboxd.com/tmdb/${t.tmdbId}` : `https://letterboxd.com/imdb/${t.imdbId}`],
     t.imdbId && ["IMDb", `https://www.imdb.com/title/${t.imdbId}/`], t.tmdbId && ["TMDB", `https://www.themoviedb.org/${t.kind === "film" ? "movie" : "tv"}/${t.tmdbId}`], t.tvmazeId && ["TVmaze", `https://www.tvmaze.com/shows/${t.tvmazeId}`],
@@ -79,9 +82,10 @@ export default function TitleView({ id }: { id: string }) {
           <p className="aside">{[KIND[t.kind], ...t.genres.slice(0, 2)].join(", ")}</p>
           <h1>{t.title}</h1>
           <p className="byline">{[peopleLabel(t), duration(t.runtime)].filter(Boolean).join(", ")}</p>
+          {credits?.tagline && <p className="tagline">{credits.tagline}</p>}
           <RatingInput value={t.rating} onChange={(r) => void rate(t, r)} size={desktop ? 32 : 36} />
           <div className="chips" role="group" aria-label="Statut">{statuses(t).map((s) => <Chip key={s} on={t.status === s} onClick={() => void pick(s)}>{t.kind === "series" && s === "watched" ? "Vue" : STATUS[s]}</Chip>)}</div>
-          <div className="row"><Button icon="eye" onClick={() => setLog("new")}>{t.kind === "series" ? "Écrire une critique" : mine.length ? "Revu" : "Je l’ai vu"}</Button><Button icon="bookmark" onClick={() => setClassify(true)}>Listes</Button></div>
+          <div className="row"><Button icon="eye" onClick={() => setLog("new")}>{t.kind === "series" ? "Écrire une critique" : mine.length ? "Revu" : "Je l’ai vu"}</Button><Button icon="bookmark" onClick={() => setClassify(true)}>Listes</Button>{credits?.trailer && <a className="btn btn-plain" href={credits.trailer} target="_blank" rel="noreferrer"><Icon name="film" />Bande-annonce</a>}</div>
         </div>
       </header>
 
@@ -95,7 +99,8 @@ export default function TitleView({ id }: { id: string }) {
           <section><h2>Carnet</h2>
             <div className="row"><Button icon="quote" onClick={async () => setNote(await saveNote({ titleId: id, kind: "quote" }))}>Réplique</Button><Button icon="edit" onClick={async () => setNote(await saveNote({ titleId: id }))}>Note</Button></div>
             <div className="passages">{passages.map((n) => <Passage key={n.id} note={n} onEdit={() => setNote(n.id)} />)}</div></section>
-          {more.length > 0 && <section><h2>Dans le même esprit</h2><div className="strip similar">{more.map((f) => <Similar key={f.tmdbId} found={f} />)}</div></section>}
+          {credits && <Credits of={credits} />}
+          {more.length > 0 && <section><h2>Dans le même esprit</h2><div className="strip similar">{more.map((f) => <FoundTile key={f.tmdbId} found={f} />)}</div></section>}
         </div>
         <aside className="book-aside">
           {t.overview && desktop && <section><h2>Synopsis</h2><p className="description">{t.overview}</p></section>}
@@ -121,17 +126,16 @@ export default function TitleView({ id }: { id: string }) {
 // ───────────── Épisodes ─────────────
 
 function Episodes({ title: t }: { title: Title }) {
-  const { prefs, toast } = useCinema();
+  const { viewings, toast, openEpisode } = useCinema();
   const p = useMemo(() => progress(t), [t]), seen = useMemo(() => seenMap(t.seen), [t.seen]), aired = useMemo(() => new Set(airedEpisodes(t).map((x) => `${x.s}:${x.e}`)), [t]);
   const seasons = [...t.seasons].filter((s) => s.n > 0).sort((a, b) => a.n - b.n);
   const [open, setOpen] = useState<number | null>(p.next?.s ?? seasons.at(-1)?.n ?? null);
   const current = seasons.find((s) => s.n === open) ?? seasons[0];
-  const [info, setInfo] = useState<{ n: number; list: EpisodeInfo[] } | null>(null);
-  const n = current?.n;
-  useEffect(() => { if (!n) return; let alive = true; void loadSeason(t, n, prefs.tmdbKey).then((list) => alive && setInfo({ n, list })); return () => { alive = false; }; }, [t.id, t.tmdbId, t.tvmazeId, n, prefs.tmdbKey]);
+  const names = new Map(useSeason(t, current?.n).map((e) => [e.e, e]));
+  const ratings = useMemo(() => new Map(viewings.filter((v) => v.titleId === t.id && v.episode && v.rating !== null).map((v) => [`${v.season}:${v.episode}`, v.rating!])), [viewings, t.id]);
   if (!current) return <section><h2>Épisodes</h2><p className="hint">Aucun catalogue n’a encore donné la liste des épisodes. {t.refreshedAt === null ? "Elle arrive dès que la fiche est complétée." : "Précisez le nombre d’épisodes avec « Modifier la fiche »."}</p></section>;
-  const names = info?.n === current.n ? new Map(info.list.map((e) => [e.e, e])) : new Map<number, EpisodeInfo>();
   const numbers = Array.from({ length: current.count }, (_, i) => i + 1), left = numbers.filter((e) => aired.has(`${current.n}:${e}`) && !seen.has(`${current.n}:${e}`));
+  const count = (s: { n: number; count: number }) => Array.from({ length: s.count }, (_, i) => `${s.n}:${i + 1}`).filter((k) => seen.has(k)).length;
   const until = async (e: number) => {
     const before = airedEpisodes(t).filter((x) => (x.s < current.n || (x.s === current.n && x.e <= e)) && !seen.has(`${x.s}:${x.e}`));
     await markSeen(t, before.map((x) => [x.s, x.e]), true, null);
@@ -139,15 +143,16 @@ function Episodes({ title: t }: { title: Title }) {
   };
   return (
     <section>
-      <header className="section-head"><h2>Épisodes</h2><span className="aside">{p.seen} sur {p.aired}{p.total > p.aired && `, ${p.total - p.aired} à venir`}</span></header>
+      <header className="section-head"><h2>Épisodes</h2><span className="aside">{p.seen} sur {p.aired}{p.left > 0 && t.runtime && `, reste ${duration(p.left * t.runtime)}`}{p.total > p.aired && `, ${p.total - p.aired} à venir`}</span></header>
       <progress max={p.aired || 1} value={p.seen} aria-label="Progression" />
-      {p.next && <div className="next-episode"><div><p className="aside">À suivre</p><strong>{episodeLabel(p.next)}</strong>{names.get(p.next.e) && p.next.s === current.n && <span>{names.get(p.next.e)!.name}</span>}</div><Button kind="primary" icon="check" onClick={() => void markSeen(t, [[p.next!.s, p.next!.e]], true)}>Vu</Button></div>}
+      {p.next && <div className="next-episode"><button type="button" className="next-open" onClick={() => openEpisode(t, p.next!)}><span className="aside">À suivre</span><strong>{episodeLabel(p.next)}</strong>{names.get(p.next.e) && p.next.s === current.n && <span>{names.get(p.next.e)!.name}</span>}</button><Button kind="primary" icon="check" onClick={() => void markSeen(t, [[p.next!.s, p.next!.e]], true)}>Vu</Button></div>}
       {t.nextAir && <p className="hint">Prochaine diffusion : {episodeLabel(t.nextAir)}{t.nextAir.date && `, le ${formatDate(t.nextAir.date, "long")}`}.</p>}
-      <div className="chips chips-scroll" role="group" aria-label="Saisons">{seasons.map((s) => <Chip key={s.n} on={s.n === current.n} onClick={() => setOpen(s.n)}>Saison {s.n}</Chip>)}</div>
-      <ol className="episodes">{numbers.map((e) => { const k = `${current.n}:${e}`, on = seen.has(k), out = aired.has(k), x = names.get(e), date = seen.get(k); return (
+      <div className="chips chips-scroll" role="group" aria-label="Saisons">{seasons.map((s) => <Chip key={s.n} on={s.n === current.n} onClick={() => setOpen(s.n)}>Saison {s.n}{count(s) === s.count ? <Icon name="check" size={15} /> : count(s) > 0 && <small>{count(s)}/{s.count}</small>}</Chip>)}</div>
+      <ol className="episodes">{numbers.map((e) => { const k = `${current.n}:${e}`, on = seen.has(k), out = aired.has(k), x = names.get(e), date = seen.get(k), stars = ratings.get(k); return (
         <li key={k} data-future={!out || undefined}>
-          <label><input type="checkbox" checked={on} disabled={!out && !on} onChange={(ev) => void markSeen(t, [[current.n, e]], ev.target.checked)} /><span className="episode-n">{e}</span><span><strong>{x?.name || `Épisode ${e}`}</strong><small>{on ? (date ? `Vu le ${formatDate(date)}` : "Vu") : x?.date ? formatDate(x.date) : ""}</small></span></label>
-          {out && !on && p.next && (p.next.s !== current.n || p.next.e !== e) && <button type="button" className="inline-btn" onClick={() => void until(e)}>Jusqu’ici</button>}
+          <label><input type="checkbox" aria-label={`Épisode ${e} vu`} checked={on} disabled={!out && !on} onChange={(ev) => void markSeen(t, [[current.n, e]], ev.target.checked)} /></label>
+          <button type="button" className="episode-open" onClick={() => openEpisode(t, { s: current.n, e })}><span className="episode-n">{e}</span><span><strong>{x?.name || `Épisode ${e}`}</strong><small>{on ? (date ? `Vu le ${formatDate(date)}` : "Vu") : x?.date ? formatDate(x.date) : ""}</small></span></button>
+          {stars ? <Stars value={stars} size={13} /> : out && !on && p.next && (p.next.s !== current.n || p.next.e !== e) && <button type="button" className="inline-btn" onClick={() => void until(e)}>Jusqu’ici</button>}
         </li>
       ); })}</ol>
       {left.length > 0 && <Button icon="check" onClick={async () => { await markSeen(t, left.map((e) => [current.n, e]), true); toast(`Saison ${current.n} terminée`); }}>Toute la saison {current.n}</Button>}
@@ -155,12 +160,10 @@ function Episodes({ title: t }: { title: Title }) {
   );
 }
 
-function Similar({ found: f }: { found: Found }) {
-  const { titles, prefs, toast } = useCinema();
-  const have = sameTitle(titles, f);
-  const add = async () => { if (have) { go(`titre/${have.id}`); return; } const id = await addFound(f, "watchlist", prefs.tmdbKey); toast(`« ${f.title} » rejoint la watchlist`, { label: "Ouvrir", run: () => go(`titre/${id}`) }); };
-  return <button type="button" className="tile" onClick={() => void add()} aria-label={have ? `Ouvrir ${f.title}` : `Ajouter ${f.title} à la watchlist`}><span className="tile-cover"><Poster of={{ title: f.title, poster: f.poster ?? null, year: f.year ?? null, kind: f.kind, color: "#3b2a33" }} /><span className="tile-add"><Icon name={have ? "check" : "plus"} size={15} /></span></span><span className="tile-title">{f.title}</span><span className="tile-author">{f.year}</span></button>;
-}
+const People = ({ names }: { names: string[] }) => <>{names.map((n, i) => <span key={n}>{i > 0 && ", "}<a href={`#/personne/${encodeURIComponent(n)}`}>{n}</a></span>)}</>;
+const Credits = ({ of: x }: { of: Extras }) => x.cast.length + x.crew.length ? (
+  <section><h2>Distribution</h2><ul className="strip faces">{[...x.crew.slice(0, 3), ...x.cast].map((c, i) => <li key={`${c.name}${i}`}><a href={`#/personne/${c.id ?? encodeURIComponent(c.name)}`}><span className="face">{c.photo ? <img src={c.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} /> : <Icon name="user" size={30} />}</span><strong>{c.name}</strong>{c.role && <small>{c.role}</small>}</a></li>)}</ul></section>
+) : null;
 
 // ───────────── Journal et carnet ─────────────
 
@@ -169,7 +172,7 @@ export function ViewingCard({ viewing: v, title: t, onEdit }: { viewing: Viewing
   return (
     <article className="review">
       <header>{t && <a href={`#/titre/${t.id}`} className="review-book" aria-label={t.title}><Poster of={t} /></a>}
-        <div>{t && <a href={`#/titre/${t.id}`} className="review-of">{t.title}</a>}<p className="aside">{v.date ? formatDate(v.date, "long") : "Sans date"}{v.season && `, saison ${v.season}`}{v.rewatch && ", revu"}{v.place && `, ${v.place}`}</p></div><Stars value={v.rating} /><IconButton icon="edit" size={18} label="Modifier le visionnage" onClick={onEdit} /></header>
+        <div>{t && <a href={`#/titre/${t.id}`} className="review-of">{t.title}</a>}<p className="aside">{v.date ? formatDate(v.date, "long") : "Sans date"}{v.season && (v.episode ? `, ${episodeLabel({ s: v.season, e: v.episode })}` : `, saison ${v.season}`)}{v.rewatch && ", revu"}{v.place && `, ${v.place}`}</p></div><Stars value={v.rating} /><IconButton icon="edit" size={18} label="Modifier le visionnage" onClick={onEdit} /></header>
       {v.review && (v.spoiler && !reveal ? <button type="button" className="inline-btn" onClick={() => setReveal(true)}>Afficher cette critique, qui contient des révélations</button> : <p className="review-text">{v.review}</p>)}
       {v.tags.length > 0 && <p className="tags">{v.tags.join(", ")}</p>}
     </article>
@@ -202,7 +205,7 @@ export function NoteEditor({ note: n, onClose }: { note: ScreenNote; onClose: ()
 
 // ───────────── Fenêtres ─────────────
 
-function Classify({ title: t, onClose }: { title: Title; onClose: () => void }) {
+export function Classify({ title: t, onClose }: { title: Title; onClose: () => void }) {
   const { lists, titles } = useCinema();
   const [tags, setTags] = useState(t.tags.join(", "));
   const [name, setName] = useState("");

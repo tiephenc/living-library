@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Title } from "../../src/domain/screen";
 import { local, openLocal } from "../../src/data/db";
 import { mergePatch } from "../../src/data/merge";
-import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, saveNote, saveViewing, titleDefaults, updateTitle } from "../../cinema/src/data/actions";
+import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, rateEpisode, saveNote, saveViewing, titleDefaults, updateTitle } from "../../cinema/src/data/actions";
 import { createBackup, parseBackup, restoreBackup } from "../../cinema/src/data/backup";
 import { fromTmdb, fromTvmaze, fromWikidata, toFields } from "../../cinema/src/data/catalog";
 import { parseCsv, toCsv } from "../../src/data/csv";
 import { apply, markSent, plan, read, readFeed, toBingers, toLetterboxd } from "../../cinema/src/data/exchange";
 import { CINEMA } from "../../cinema/src/data/space";
-import { airedEpisodes, candidates, computeStats, draw, progress, statusFromSeen, type Cinema } from "../../cinema/src/domain/logic";
+import { airedEpisodes, candidates, computeStats, draw, lastSeen, monthCells, progress, shiftMonth, spent, statusFromSeen, upcoming, type Cinema } from "../../cinema/src/domain/logic";
 // @ts-expect-error script sans types
 import { merge as mergeFeed, parseRss } from "../../scripts/letterboxd.mjs";
 
@@ -225,5 +225,36 @@ describe("fusion entre appareils", () => {
   it("réunit les épisodes cochés et ne signale pas de conflit de catalogue", () => {
     const r = mergePatch({ seen: ["1:1:", "1:2:"], poster: "c" }, { seen: ["1:1:", "1:3:"], poster: "b" }, { seen: ["1:1:"], poster: "a" });
     expect(r).toEqual({ write: { seen: ["1:1:", "1:2:", "1:3:"], poster: "b" }, conflicts: [] });
+  });
+});
+
+describe("suivi et journal", () => {
+  const t = (over: Partial<Title>) => ({ ...titleDefaults({ kind: "series", title: "Dark" }), id: "d", rev: 0, createdAt: 0, updatedAt: 0, ...over }) as Title;
+  it("regroupe les sorties d’un même jour et complète le calendrier par la saison", () => {
+    const x = t({ nextAir: { s: 2, e: 3, date: "2026-03-04", name: "La fin" } });
+    expect(upcoming(x, [], "2026-03-01")).toEqual([{ t: x, date: "2026-03-04", episodes: [{ s: 2, e: 3, name: "La fin" }] }]);
+    const all = upcoming(x, [{ e: 2, name: "Deux", date: "2026-02-25" }, { e: 3, name: "La fin", date: "2026-03-04" }, { e: 4, name: "", date: "2026-03-04" }, { e: 5, name: "Cinq", date: "2026-03-11" }], "2026-03-01");
+    expect(all.map((r) => [r.date, r.episodes.map((e) => e.e)])).toEqual([["2026-03-04", [3, 4]], ["2026-03-11", [5]]]);
+    expect(upcoming(t({}), [], "2026-03-01")).toEqual([]);
+  });
+  it("retient la date du dernier épisode vu", () => {
+    expect(lastSeen(t({ seen: ["1:1:2026-01-03", "1:2:", "1:3:2025-12-30"] }))).toBe("2026-01-03");
+    expect(lastSeen(t({ seen: ["1:2:"] }))).toBeNull();
+  });
+  it("dessine les mois, lundi en premier", () => {
+    const c = monthCells("2026-02");
+    expect(c.slice(0, 7)).toEqual([null, null, null, null, null, null, "2026-02-01"]); expect(c.at(-1)).toBe("2026-02-28");
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12"); expect(shiftMonth("2025-12", 1)).toBe("2026-01");
+    expect(spent(90)).toBe("2 h"); expect(spent(60 * 49)).toBe("2 jours et 1 h");
+  });
+  it("note un épisode : un seul visionnage, épisode coché, note retirée sans trace", async () => {
+    openLocal(`notes-${Math.random()}`, CINEMA);
+    const id = await addTitle({ kind: "series", title: "Dark", seasons: [{ n: 1, count: 3 }] }), now = async () => (await local().entity("screenTitles").get(id))!;
+    await rateEpisode(await now(), 1, 2, 4); await rateEpisode(await now(), 1, 2, 4.5);
+    const live = async () => (await local().entity("viewings").toArray()).filter((v) => !v.deleted);
+    expect(await live()).toMatchObject([{ season: 1, episode: 2, rating: 4.5 }]);
+    expect((await now()).seen).toHaveLength(1); expect((await now()).status).toBe("watching"); expect((await now()).rating).toBeNull();
+    await rateEpisode(await now(), 1, 2, null);
+    expect(await live()).toHaveLength(0); expect((await now()).seen).toHaveLength(1);
   });
 });

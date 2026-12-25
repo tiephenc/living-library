@@ -61,6 +61,8 @@ export interface Viewing extends Entity {
   tags: string[];
   /** Pour une série : la saison concernée. */
   season: number | null;
+  /** Pour un épisode précis de cette saison. Absent des visionnages antérieurs. */
+  episode?: number | null;
   known: Service[];
 }
 
@@ -93,6 +95,8 @@ export interface ScreenPreferences extends Entity {
   yearlyGoal: number | null;
   tmdbKey: string | null;
   letterboxdUser: string | null;
+  /** Les quatre films du profil, dans l'ordre. */
+  topFilms: string[];
 }
 
 export interface ScreenEntityMap {

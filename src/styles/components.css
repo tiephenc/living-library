@@ -142,3 +142,8 @@ progress::-moz-progress-bar { background: var(--moss); }
 .sidebar .sync-synced, .topbar .sync-synced { opacity: .78; } .sync-error { color: var(--bordeaux); opacity: 1; }
 .sync-syncing svg { animation: breathe 1.6s ease-in-out infinite alternate; }
 @keyframes breathe { from { opacity: .4; } }
+
+/* ── Passage d'une application à l'autre ── */
+.twin { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.sidebar .twin { margin-top: auto; padding: 0 12px; border-radius: 10px; font-family: var(--hand); font-style: italic; font-size: 1.12rem; color: #dcd9c1; } .sidebar .twin + .sync { margin-top: 0; }
+.menu-list .twin { min-height: 54px; font-size: 1.08rem; }

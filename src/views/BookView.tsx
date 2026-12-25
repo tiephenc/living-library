@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Book, Note, NoteKind, Quote, ReadingSession, ReadingStatus, Review, SessionState } from "../domain/types";
 import { bookDimensions } from "../domain/dimensions";
 import { unique } from "../domain/filters";
@@ -10,7 +10,9 @@ import { Icon } from "../ui/icons";
 import { Plant, plantAt } from "../ui/flora";
 import { back, go, useRoute } from "../ui/router";
 import { useApp } from "../ui/store";
+import { adaptations } from "../data/cinema";
 import BookEditor from "./BookEditor";
+import { CINEMA_URL } from "./Shell";
 
 const STATUSES = Object.keys(STATUS_LABELS) as ReadingStatus[];
 export function StatusPicker({ book }: { book: Book }) {
@@ -128,6 +130,7 @@ export default function BookView({ id }: { id: string }) {
               <button type="button" className="chip chip-add" onClick={() => setLists(true)}><Icon name="plus" size={15} />Classer</button>
             </div>
           </section>
+          <OnScreen book={book} />
           <section><h2>Fiche bibliographique</h2><dl className="facts-list">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
         </aside>
       </div>
@@ -135,6 +138,22 @@ export default function BookView({ id }: { id: string }) {
       {lists && <Classify book={book} onClose={() => setLists(false)} />}
       {history && <History book={book} onClose={() => setHistory(false)} />}
     </article>
+  );
+}
+
+/** Films et séries reliés à ce livre dans The Living Cinema. Muet si l'autre application n'a jamais servi. */
+function OnScreen({ book }: { book: Book }) {
+  const { uid } = useApp();
+  const [found, setFound] = useState<Awaited<ReturnType<typeof adaptations>>>([]);
+  useEffect(() => { let alive = true; adaptations(uid, book.id).then((r) => alive && setFound(r)).catch(() => {}); return () => { alive = false; }; }, [uid, book.id]);
+  const add = new URLSearchParams({ ajouter: book.title, livre: book.id, livreTitre: book.title, ...(book.authors[0] ? { auteur: book.authors[0] } : {}) });
+  return (
+    <section><h2>À l’écran</h2>
+      <div className="chips">
+        {found.map((t) => <a key={t.id} className="chip" href={`${CINEMA_URL}#/titre/${t.id}`}>{t.title}{t.year && `, ${t.year}`}</a>)}
+        <a className="chip chip-add" href={`${CINEMA_URL}#/accueil?${add}`}>Trouver une adaptation</a>
+      </div>
+    </section>
   );
 }
 

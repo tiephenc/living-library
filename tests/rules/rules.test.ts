@@ -3,6 +3,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc, type Firestore } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { bookDefaults } from "../../src/data/actions";
+import { titleDefaults, viewingDefaults } from "../../cinema/src/data/actions";
 
 let env: RulesTestEnvironment;
 let alice: Firestore, bob: Firestore, nobody: Firestore;
@@ -66,6 +67,12 @@ describe("validation", () => {
     ["note hors échelle", { rating: 6 }], ["quart d’étoile", { rating: 3.25 }], ["titre vide", { title: "" }], ["titre numérique", { title: 4 }], ["statut inconnu", { status: "lu" }],
     ["champ inconnu", { pirate: true }], ["couleur invalide", { spineColor: "red" }], ["tags non listés", { tags: "a" }], ["pages négatives", { pageCount: -2 }],
   ])("refuse : %s", async (_n, over) => { await assertFails(setDoc(mine("books/b"), book(over))); });
+  it("accepte un livre dont tous les champs sont remplis (limite de 1 000 opérations par écriture)", async () => {
+    await assertSucceeds(setDoc(mine("books/b"), book({
+      subtitle: "Le Cycle", authors: ["Frank Herbert"], publisher: "Pocket", publishedDate: "2012", pageCount: 928, isbn: "9782266233200", language: "fr", genres: ["SF"], series: "Dune", description: "Du sable.",
+      rating: 4.5, tags: ["a"], collectionIds: ["c"], height: 177, width: 108, thickness: 38, coverId: "c", coverBytes: 90_000, remoteCover: "https://covers.openlibrary.org/b/id/1-L.jpg", remoteCoverSource: "Open Library", trashedAt: 1766600000000, log: [{ at: 1, by: "T", prev: {} }],
+    })));
+  });
   it("refuse un champ manquant", async () => { const { status: _s, ...rest } = book(); await assertFails(setDoc(mine("books/b"), rest)); });
   it("valide notes, citations, critiques, lectures, listes, collections, conflits et préférences", async () => {
     const m = meta();
@@ -98,4 +105,38 @@ describe("couvertures", () => {
     await assertFails(updateDoc(mine("coverAssets/a"), { bytes: Bytes.fromUint8Array(new Uint8Array(500_000)) }));
     await assertSucceeds(deleteDoc(mine("coverAssets/a")));
   });
+});
+
+describe("The Living Cinema", () => {
+  const title = (over = {}, rev = 1) => ({ ...titleDefaults({ kind: "film", title: "Ran" }), ...meta(rev), ...over });
+  const full = {
+    screenTitles: title({ kind: "series", year: 1985, people: ["Akira Kurosawa"], poster: "https://image.tmdb.org/t/p/w500/x.jpg", tmdbId: 11645, imdbId: "tt0089881", tvdbId: 1, tvmazeId: 2, originalTitle: "乱", overview: "Un roi.", country: "Japon", runtime: 50, backdrop: "https://image.tmdb.org/t/p/w1280/x.jpg", nextAir: { s: 1, e: 2, date: null, name: null }, trashedAt: 1766600000000, rating: 4.5, seasons: [{ n: 1, count: 10 }], lastAired: { s: 1, e: 1, date: "2026-01-01", name: "Un" }, seen: ["1:1:2026-01-01"], book: { id: "b", title: "Le Roi Lear", author: "Shakespeare" }, known: ["letterboxd", "bingers"], refreshedAt: 1766600000000 }),
+    viewings: { ...viewingDefaults({ titleId: "t", date: "2026-01-01", rating: 4, known: ["letterboxd"] }), ...meta() },
+    screenLists: { name: "Pluie", description: null, titleIds: ["t"], watchlist: true, visibility: "home", ...meta() },
+    screenNotes: { titleId: "t", kind: "quote", text: "Le vent.", time: "01:02", date: "2026-01-01", tags: [], ...meta() },
+  };
+  it("accepte des fiches complètes, réservées à leur propriétaire", async () => {
+    for (const [c, d] of Object.entries(full)) {
+      await assertSucceeds(setDoc(mine(`${c}/x`), d));
+      for (const db of [bob, nobody]) { await assertFails(getDoc(doc(db, `users/alice/${c}/x`))); await assertFails(setDoc(doc(db, `users/alice/${c}/y`), d)); }
+      await assertFails(deleteDoc(mine(`${c}/x`)));
+      await assertSucceeds(setDoc(mine(`${c}/x`), { ...meta(2), deleted: true }));
+    }
+  });
+  it("garde de la marge sous la limite de 1 000 opérations par écriture", async () => {
+    // Cent comparaisons de plus ne doivent pas faire refuser une fiche complète.
+    const rules = readFileSync("firestore.rules", "utf8").replace("&& x.seasons is list && x.seen is list && services(x.known);\n    }", `&& x.seasons is list && x.seen is list && services(x.known)${" && pad()".repeat(10)};\n    }\n    function pad() { return ${Array(10).fill("1 == 1").join(" && ")}; }`);
+    const tight = await initializeTestEnvironment({ projectId: "demo-living-library-marge", firestore: { rules, host: "127.0.0.1", port: 8080 } });
+    await tight.clearFirestore();
+    const db = tight.authenticatedContext("alice").firestore() as unknown as Firestore;
+    await assertSucceeds(setDoc(doc(db, "users/alice/screenTitles/x"), full.screenTitles));
+    await tight.cleanup();
+  });
+  it("accepte les préférences sous le seul nom « main »", async () => {
+    const p = { displayName: null, theme: "night", motion: "auto", sort: "added", dir: "desc", yearlyGoal: 50, tmdbKey: "abc", letterboxdUser: "T1EPHEN", ...meta() };
+    await assertSucceeds(setDoc(mine("screenPreferences/main"), p));
+    await assertFails(setDoc(mine("screenPreferences/autre"), p));
+    await assertFails(getDoc(doc(bob, "users/alice/screenPreferences/main")));
+  });
+  it.each([["genre inconnu", { kind: "livre" }], ["statut inconnu", { status: "lu" }], ["quart d’étoile", { rating: 3.25 }], ["affiche non sécurisée", { poster: "http://x.y/z.jpg" }], ["service inconnu", { known: ["autre"] }], ["champ inconnu", { pirate: 1 }], ["titre vide", { title: "" }]])("refuse : %s", async (_n, over) => { await assertFails(setDoc(mine("screenTitles/t"), title(over))); });
 });

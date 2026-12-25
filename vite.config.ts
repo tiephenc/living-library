@@ -24,7 +24,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "index.html",
-        cleanupOutdatedCaches: true,
+        // The Living Cinema vit dans le sous-dossier « cinema/ », avec son propre service worker.
+        navigateFallbackDenylist: [/\/cinema(\/|$)/],
+        // Pas de `cleanupOutdatedCaches` : Workbox cherche les caches par préfixe d'adresse et viderait celui de « cinema/ ».
         clientsClaim: true,
         maximumFileSizeToCacheInBytes: 3_000_000,
         runtimeCaching: [{

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { EntityMap, EntityName } from "../domain/types";
+import { ENTITY_NAMES, type Conflict, type EntityMap, type EntityName } from "../domain/types";
 
 /** Modification en attente : une seule par document (les suivantes s'y fondent tant qu'elle n'est pas en cours d'envoi). */
 export interface PendingOp {
@@ -36,6 +36,21 @@ export interface CoverOp {
   error?: string;
 }
 
+/** Une application = un espace : sa base locale et ses collections Firestore. Le moteur de synchronisation est commun. */
+export interface Space {
+  prefix: string;
+  names: EntityName[];
+  conflicts: "conflicts" | "screenConflicts";
+  stores: Record<string, string>;
+}
+export const LIBRARY: Space = {
+  prefix: "tll", names: ENTITY_NAMES, conflicts: "conflicts",
+  stores: {
+    books: "id", readingSessions: "id, bookId", reviews: "id, bookId", notes: "id, bookId", quotes: "id, bookId",
+    lists: "id", collections: "id", conflicts: "id, entityId", preferences: "id",
+  },
+};
+
 /** RÈGLE DE MIGRATION : ne jamais modifier une version publiée ; ajouter `this.version(n + 1)`. */
 export class LocalDB extends Dexie {
   outbox!: Table<PendingOp, number>;
@@ -43,16 +58,15 @@ export class LocalDB extends Dexie {
   coverOps!: Table<CoverOp, number>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
-  constructor(uid: string) {
-    super(`tll-${uid}`);
+  constructor(uid: string, readonly space: Space = LIBRARY) {
+    super(`${space.prefix}-${uid}`);
     this.version(1).stores({
-      books: "id", readingSessions: "id, bookId", reviews: "id, bookId", notes: "id, bookId", quotes: "id, bookId",
-      lists: "id", collections: "id", conflicts: "id, entityId", preferences: "id",
+      ...space.stores,
       outbox: "++seq, [coll+id]", covers: "id, bookId", coverOps: "++seq, coverId, bookId", meta: "key",
     });
   }
 
-  get conflictTable() { return this.entity("conflicts"); }
+  get conflictTable(): Table<Conflict, string> { return this.table(this.space.conflicts); }
 
   entity<K extends EntityName>(name: K): Table<EntityMap[K], string> {
     return this.table(name);
@@ -60,8 +74,8 @@ export class LocalDB extends Dexie {
 }
 
 let current: LocalDB | null = null;
-export function openLocal(uid: string): LocalDB {
-  if (current?.name !== `tll-${uid}`) { current?.close(); current = new LocalDB(uid); }
+export function openLocal(uid: string, space: Space = LIBRARY): LocalDB {
+  if (current?.name !== `${space.prefix}-${uid}`) { current?.close(); current = new LocalDB(uid, space); }
   return current;
 }
 export function local(): LocalDB {

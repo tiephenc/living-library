@@ -12,7 +12,7 @@ import {
   serverTimestamp, startAfter, Timestamp, where, type DocumentData, type Firestore, type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import Dexie from "dexie";
-import { ENTITY_NAMES, type Conflict, type EntityMap, type EntityName } from "../domain/types";
+import type { Conflict, EntityMap, EntityName } from "../domain/types";
 import { uid as newId } from "../domain/text";
 import { deviceName, type CoverRow, type LocalDB, type PendingOp } from "./db";
 import { appendLog, equal, mergePatch, type Fields } from "./merge";
@@ -67,7 +67,7 @@ export class SyncEngine {
     const state: SyncState = blocked || (this.lastError && online) ? "error"
       : !online ? (pending ? "pending" : "offline")
       : pending ? (this.flushing ? "syncing" : "pending")
-      : this.pulling || this.live.size < ENTITY_NAMES.length ? "syncing" : "synced";
+      : this.pulling || this.live.size < this.db.space.names.length ? "syncing" : "synced";
     const next: SyncStatus = { state, pending, hydrated: this.hydrated, message: blocked ?? (this.lastError || undefined) };
     if (equal(next, this.status)) return;
     this.status = next;
@@ -79,7 +79,7 @@ export class SyncEngine {
     // Une nouvelle session retente aussi ce qui avait été refusé (règles corrigées entre-temps, par exemple).
     await this.db.outbox.toCollection().modify((o) => { delete o.error; });
     await this.db.coverOps.toCollection().modify((o) => { delete o.error; });
-    const wake = () => { this.attempt = 0; void this.refresh(); void this.flush(); if (this.live.size < ENTITY_NAMES.length) void this.listen(); };
+    const wake = () => { this.attempt = 0; void this.refresh(); void this.flush(); if (this.live.size < this.db.space.names.length) void this.listen(); };
     const visible = () => { if (document.visibilityState === "visible") wake(); };
     const offline = () => { this.live.clear(); void this.refresh(); };
     addEventListener("online", wake);
@@ -111,7 +111,7 @@ export class SyncEngine {
   private async attachAll() {
     this.pulling = true;
     await this.refresh();
-    const todo = ENTITY_NAMES.filter((n) => !this.attached.has(n));
+    const todo = this.db.space.names.filter((n) => !this.attached.has(n));
     const results = await Promise.allSettled(todo.map((n) => this.attach(n)));
     this.pulling = false;
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
@@ -294,7 +294,7 @@ export class SyncEngine {
         if (r.write) tx.set(this.ref(job.op.coll, job.op.id), r.data);
         for (const c of r.conflicts) {
           const { id, updatedAt: _u, ...body } = c;
-          tx.set(this.ref("conflicts", id), { ...body, updatedAt: serverTimestamp(), updatedBy: by, applied: [] });
+          tx.set(this.ref(this.db.space.conflicts, id), { ...body, updatedAt: serverTimestamp(), updatedBy: by, applied: [] });
         }
         return r;
       });

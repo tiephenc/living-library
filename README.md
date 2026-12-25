@@ -7,6 +7,8 @@ Bibliothèque personnelle, journal de lecture et carnet, synchronisés entre iPh
 - **Sur l'appareil** : IndexedDB et service worker. Tout reste utilisable sans réseau.
 - **Hébergement** : GitHub Pages.
 
+Le dépôt contient aussi **The Living Cinema** (dossier `cinema/`), son jumeau pour les films et les séries, publié dans le sous-dossier `/cinema/` du site. Voir la partie 6.
+
 ## 1. Mettre en service
 
 > **Fait le 24 décembre 2026** : les étapes 1 à 9 sont réalisées sur le projet Firebase `the-living-library-e2b27` (forfait Spark, base en `europe-west1`). Il reste les étapes 10 à 12. Les autres servent à refaire l'installation.
@@ -126,3 +128,36 @@ src/styles/   couleurs, composants, écrans
 Deux règles à respecter : toute écriture passe par `src/data/actions.ts`, et une version publiée du schéma local (`src/data/db.ts`) ne se modifie jamais, on en ajoute une nouvelle. Pour ajouter un catalogue, écrivez un `Provider` dans `src/data/catalog.ts`.
 
 Construire pour un autre chemin : `BASE_PATH=/mon-chemin npm run build`.
+
+## 6. The Living Cinema
+
+Adresse : <https://tiephenc.github.io/living-library/cinema/>. Même compte et même projet Firebase que la bibliothèque, mais une application installable distincte, avec sa propre base locale et ses propres collections. Le moteur de synchronisation, les composants et les styles sont partagés depuis `src/`.
+
+### À faire une fois
+
+1. **Règles Firestore** : republiez le contenu de [`firestore.rules`](firestore.rules) dans la console. Sans cela, le cinéma reste sur l'appareil et signale un refus du serveur.
+2. **Clé TMDB** (facultative, gratuite, sans carte) : compte sur <https://www.themoviedb.org>, puis Paramètres > API > usage personnel. À coller dans **Réglages > Catalogue** ; elle suit vos appareils. Sans clé, les séries viennent de TVmaze et les films de Wikidata, avec peu d'affiches de films.
+3. **Letterboxd** : dans **Letterboxd et Bingers**, écrivez votre pseudo pour relier le journal, puis importez une fois l'export complet de Letterboxd.
+
+### Ce qui circule
+
+| Sens | Comment |
+|---|---|
+| Letterboxd vers le site | Automatique, environ une fois par heure : films consignés, notes, critiques, coups de cœur. Watchlist et listes : par l'export .zip. |
+| Le site vers Letterboxd | Un CSV des seules nouveautés, à déposer sur letterboxd.com/import. Letterboxd n'ouvre pas son API aux projets personnels. |
+| Bingers vers le site | L'export .zip de Bingers. |
+| Le site vers Bingers | Un .zip au format Trakt, à déposer sur bingers.app/import. L'API de Bingers demande un abonnement payant : elle n'est pas utilisée. |
+
+Le champ `known` d'une fiche ou d'un visionnage liste les services qui connaissent déjà l'information. Une modification faite ici le vide : seules les nouveautés sont exportées.
+
+### Le relevé Letterboxd
+
+`.github/workflows/letterboxd.yml` lit chaque heure le flux RSS public et l'écrit sur la branche `donnees-letterboxd`. Le pseudo vient de la variable Actions `LETTERBOXD_USER`, sinon du fichier. Ces données sont déjà publiques sur Letterboxd, et le deviennent aussi dans ce dépôt. GitHub suspend les tâches planifiées après 60 jours sans activité dans le dépôt : onglet **Actions**, puis réactiver.
+
+### Données et développement
+
+Sous `users/{uid}/` : `screenTitles`, `viewings`, `screenLists`, `screenNotes`, `screenPreferences/main`, `screenConflicts`. Types dans [`src/domain/screen.ts`](src/domain/screen.ts). En local : `npm run emulators`, puis `npm run dev:cinema` et l'adresse `/cinema/`.
+
+Firestore arrête une règle après 1 000 opérations par écriture. Un test vérifie qu'il reste de la marge : relancez `npm run test:rules` après tout ajout de champ.
+
+Sources : This product uses the TMDB API but is not endorsed or certified by TMDB. Séries : TVmaze (CC BY-SA). Films : Wikidata (CC0). Plateformes : JustWatch.

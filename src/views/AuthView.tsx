@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { firebase } from "../data/firebase";
 import { Button, Field } from "../ui/kit";
@@ -37,7 +37,9 @@ function Plate() {
   );
 }
 
-export default function AuthView() {
+export interface Brand { mark: ReactNode; name: ReactNode; enter: string; found: string }
+const LIBRARY_BRAND: Brand = { mark: <Mark size={46} />, name: <>The Living<br />Library</>, enter: "Entrer dans la bibliothèque", found: "Fonder votre bibliothèque" };
+export default function AuthView({ brand = LIBRARY_BRAND, note }: { brand?: Brand; note?: string }) {
   const [mode, setMode] = useState<"in" | "up" | "reset">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,9 +69,10 @@ export default function AuthView() {
     <main className="auth">
       <Plate />
       <div className="auth-panel">
-        <div className="auth-logo"><Mark size={46} /><p className="wordmark">The Living<br />Library</p></div>
+        <div className="auth-logo">{brand.mark}<p className="wordmark">{brand.name}</p></div>
         <form onSubmit={submit}>
-          <h1>{mode === "in" ? "Entrer dans la bibliothèque" : mode === "up" ? "Fonder votre bibliothèque" : "Mot de passe oublié"}</h1>
+          <h1>{mode === "in" ? brand.enter : mode === "up" ? brand.found : "Mot de passe oublié"}</h1>
+          {note && mode !== "reset" && <p className="hint">{note}</p>}
           <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           {mode !== "reset" && (
             <Field label="Mot de passe" hint={mode === "up" ? "8 caractères au minimum." : undefined}>

@@ -1,37 +1,19 @@
 import { useMemo, useState } from "react";
 import type { Book } from "../domain/types";
-import { computeStats, yearReport, type Count } from "../domain/stats";
+import { computeStats, yearReport } from "../domain/stats";
 import { authorsLabel, formatDate, formatRating, plural } from "../domain/text";
 import { download } from "../data/backup";
 import { BookTile, Cover } from "../ui/book";
 import { Button, Empty, PageHead, Stars } from "../ui/kit";
 import { go } from "../ui/router";
 import { useApp } from "../ui/store";
+import { Columns, Ladder } from "./Charts";
 import { drawPoster } from "./poster";
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 const SHORT = ["an", "év", "ars", "vr", "ai", "uin", "uil", "oût", "ept", "ct", "ov", "éc"];
 
-/** Colonnes d'une seule teinte ; chaque valeur est écrite, l'info-bulle précise. */
-function Columns({ data, unit, onPick, label }: { data: (Count & { full?: string })[]; unit: [string, string]; onPick?: (label: string) => void; label: string }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  return (
-    <figure className="bars" aria-label={label}>
-      {data.map((d) => {
-        const tip = `${d.full ?? d.label} : ${plural(d.value, ...unit)}`;
-        const inner = <><span className="bar-value">{d.value || ""}</span><span className="bar" style={{ "--v": d.value / max } as React.CSSProperties} data-zero={!d.value || undefined} /><span className="bar-label">{d.label}</span></>;
-        return onPick ? <button key={d.label} type="button" className="bar-slot" data-tip={tip} aria-label={tip} onClick={() => onPick(d.label)}>{inner}</button>
-          : <span key={d.label} className="bar-slot" data-tip={tip} tabIndex={0} role="img" aria-label={tip}>{inner}</span>;
-      })}
-    </figure>
-  );
-}
-function Ladder({ title, data, unit }: { title: string; data: Count[]; unit: [string, string] }) {
-  if (!data.length) return null;
-  const max = data[0]!.value;
-  return <section className="ladder"><h2>{title}</h2><ol>{data.slice(0, 6).map((d) => <li key={d.label}><span>{d.label}</span><span className="ladder-track"><i style={{ width: `${(d.value / max) * 100}%` }} /></span><small>{plural(d.value, ...unit)}</small></li>)}</ol></section>;
-}
 const Extreme = ({ label, book }: { label: string; book: Book | null }) => (book ? <a href={`#/livre/${book.id}`} className="extreme"><Cover book={book} /><span><span className="aside">{label}</span><strong>{book.title}</strong><small>{book.pageCount!.toLocaleString("fr-FR")} pages</small></span></a> : null);
 
 export default function Stats({ year }: { year: number | null }) {

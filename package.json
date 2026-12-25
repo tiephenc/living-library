@@ -11,13 +11,14 @@
     "dev": "vite",
     "dev:emulator": "vite --mode emulator",
     "emulators": "firebase emulators:start --project demo-living-library",
-    "build": "tsc --noEmit && vite build",
+    "dev:cinema": "vite --config vite.cinema.config.ts --mode emulator --port 5174",
+    "build": "tsc --noEmit && vite build && vite build --config vite.cinema.config.ts --outDir ../dist/cinema",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src tests scripts",
+    "lint": "oxlint src cinema/src tests scripts",
     "test": "vitest run --project unit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-living-library \"vitest run --project rules\"",
-    "test:e2e": "vite build --mode emulator --outDir dist-e2e && firebase emulators:exec --only auth,firestore --project demo-living-library \"playwright test --trace off\"",
+    "test:e2e": "vite build --mode emulator --outDir dist-e2e && vite build --config vite.cinema.config.ts --mode emulator --outDir ../dist-e2e/cinema && firebase emulators:exec --only auth,firestore --project demo-living-library \"playwright test --trace off\"",
     "check:free": "node scripts/check-free.mjs"
   },
   "dependencies": {

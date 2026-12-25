@@ -6,6 +6,10 @@
     { "collectionGroup": "notes", "fieldPath": "text", "indexes": [] },
     { "collectionGroup": "reviews", "fieldPath": "text", "indexes": [] },
     { "collectionGroup": "quotes", "fieldPath": "text", "indexes": [] },
-    { "collectionGroup": "books", "fieldPath": "description", "indexes": [] }
+    { "collectionGroup": "books", "fieldPath": "description", "indexes": [] },
+    { "collectionGroup": "screenTitles", "fieldPath": "seen", "indexes": [] },
+    { "collectionGroup": "screenTitles", "fieldPath": "overview", "indexes": [] },
+    { "collectionGroup": "viewings", "fieldPath": "review", "indexes": [] },
+    { "collectionGroup": "screenNotes", "fieldPath": "text", "indexes": [] }
   ]
 }

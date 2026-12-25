@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { firebase, isConfigured } from "./data/firebase";
 import { Button, Sheet } from "./ui/kit";
-import { Mark } from "./ui/flora";
+import { Mark } from "./ui/mark";
 import { Provider, useEngine, useLibraryData, type AppState, type Toast } from "./ui/store";
 import { go, useRoute } from "./ui/router";
 import { Shell } from "./views/Shell";

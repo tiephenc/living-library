@@ -7,17 +7,18 @@ import { go, useRoute } from "../../../src/ui/router";
 import { SyncMark } from "../../../src/views/Shell";
 import { LIBRARY_URL } from "../data/library";
 import { useCinema } from "../store";
-import { CinemaMark } from "../ui/poster";
+import { Mark } from "../../../src/ui/mark";
 
 const NAV: { page: string; icon: IconName; label: string; short: string; also?: string[] }[] = [
   { page: "accueil", icon: "home", label: "Accueil", short: "Accueil" },
-  { page: "collection", icon: "film", label: "Films et séries", short: "Collection", also: ["titre"] },
+  { page: "collection", icon: "film", label: "Films et séries", short: "Collection", also: ["titre", "personne"] },
   { page: "watchlists", icon: "bookmark", label: "Watchlists", short: "À voir", also: ["liste"] },
-  { page: "series", icon: "calendar", label: "Suivi des séries", short: "Séries" },
+  { page: "series", icon: "calendar", label: "Mes séries", short: "Séries" },
   { page: "journal", icon: "journal", label: "Journal", short: "Journal" },
 ];
 const MORE: { page: string; icon: IconName; label: string }[] = [
   { page: "decouvrir", icon: "compass", label: "Découvrir" },
+  { page: "profil", icon: "user", label: "Profil" },
   { page: "classements", icon: "ranking", label: "Classements" },
   { page: "carnet", icon: "notebook", label: "Carnet" },
   { page: "statistiques", icon: "chart", label: "Statistiques" },
@@ -54,7 +55,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <svg className="sidebar-plant" viewBox="0 0 248 420" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
           <Plant name="palm" x={196} y={450} rotate={-14} scale={1.600} fill="var(--j-1)" /><Plant name="fern" x={52} y={450} rotate={14} scale={1.300} fill="var(--j-2)" /><Plant name="monstera" x={150} y={452} rotate={-6} scale={0.800} fill="var(--j-3)" />
         </svg>
-        <a href="#/accueil" className="brand"><CinemaMark /><span className="wordmark">The Living<br />Cinema</span></a>
+        <a href="#/accueil" className="brand"><Mark /><span className="wordmark">The Living<br />Cinema</span></a>
         <button type="button" className="add-wide" onClick={() => openAdd()}><Icon name="plus" size={19} />Ajouter un titre</button>
         <ul>{NAV.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} />{n.label}</a></li>)}</ul>
         <ul className="nav-more">{MORE.map((n) => <li key={n.page}><a href={`#/${n.page}`} aria-current={current(n)}><Icon name={n.icon} size={19} />{n.label}</a></li>)}</ul>

@@ -72,7 +72,7 @@ test("série : épisodes, reprise, calendrier, et deux appareils qui cochent hor
   await go(a.page, "accueil");
   await a.page.getByRole("button", { name: "Marquer S01E03 de Dark comme vu" }).click();
   await expect(a.page.getByRole("button", { name: "Marquer S02E01 de Dark comme vu" })).toBeVisible();
-  await go(a.page, "series"); await expect(a.page.getByText("S02E03, La fin")).toBeVisible();
+  await go(a.page, "series"); await a.page.getByRole("radio", { name: "À venir" }).click(); await expect(a.page.getByText("S02E03, La fin")).toBeVisible();
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
@@ -87,6 +87,48 @@ test("Letterboxd : import complet, deux fois, puis tirage du soir", async ({ bro
   expect(errors).toEqual([]);
 });
 
+test("épisode : résumé, note, critique, puis suivi de la série", async ({ browser }) => {
+  const { page, errors } = await cinema(browser, newEmail(), "up");
+  await setKey(page); await addFound(page, "Dark", "Dark");
+  await go(page, "series"); await expect(page.getByRole("heading", { name: "Pas commencées" })).toBeVisible();
+  await page.getByRole("button", { name: /Dark S01E01/ }).click();
+  const d = page.getByRole("dialog");
+  await expect(d.getByText("Ce qui arrive dans l’épisode 1.1.")).toBeVisible();
+  const s = d.getByRole("slider"); await s.focus(); await s.press("End");
+  await expect(d.getByRole("button", { name: "Vu", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await d.getByRole("button", { name: "Écrire" }).click();
+  await page.getByRole("dialog").getByLabel("Critique").fill("La grotte, déjà.");
+  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d.getByText("La grotte, déjà.")).toBeVisible(); await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "À suivre" })).toBeVisible(); await expect(page.getByRole("button", { name: /Dark S01E02/ })).toBeVisible();
+  // Une seule ligne au journal pour l'épisode noté, coché le même jour.
+  await go(page, "journal"); await expect(page.locator(".diary li")).toHaveCount(1); await expect(page.locator(".diary li")).toContainText("S01E01");
+  await synced(page); await page.reload(); await go(page, "journal"); await expect(page.locator(".diary li")).toContainText("La grotte, déjà.");
+  expect(errors).toEqual([]);
+});
+
+test("film : actions rapides, profil, calendrier et filmographie", async ({ browser }) => {
+  const { page, errors } = await cinema(browser, newEmail(), "up");
+  await setKey(page); await importLetterboxd(page);
+  await go(page, "collection"); await page.getByRole("button", { name: "Actions pour Stalker" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByRole("button", { name: "J’aime" }).click(); await expect(d.getByRole("button", { name: "J’aime" })).toHaveAttribute("aria-pressed", "true");
+  await d.getByRole("button", { name: "Vu", exact: true }).click(); await expect(d.getByRole("button", { name: "Vu", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(d.getByRole("button", { name: "À voir" })).toHaveAttribute("aria-pressed", "false"); await page.keyboard.press("Escape");
+  await go(page, "profil"); await page.getByRole("button", { name: "Choisir" }).click(); await page.getByRole("dialog").getByRole("button", { name: /Stalker/ }).click();
+  await expect(page.locator(".top-four").getByRole("link", { name: "Stalker" })).toBeVisible();
+  await page.getByRole("button", { name: "Choisir" }).click(); await page.getByRole("dialog").getByRole("button", { name: /^Ran/ }).click();
+  await expect(page.locator(".top-four a")).toHaveCount(2); await synced(page);
+  await go(page, "journal"); await page.getByRole("radio", { name: "Calendrier" }).click();
+  await page.locator(".calendar-days button").first().click(); await expect(page.locator(".calendar .diary li")).toHaveCount(1);
+  await open(page, "Ran"); await expect(page.getByText("Accroche de Ran")).toBeVisible();
+  await page.locator(".facts-list").getByRole("link", { name: "Akira Kurosawa" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Akira Kurosawa" })).toBeVisible(); await expect(page.getByText("1 titre vu sur 4")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter Vivre à la watchlist" }).click();
+  await expect(page.getByRole("button", { name: "Actions pour Vivre" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) et mise en page, ${theme}`, async ({ browser }) => {
   test.setTimeout(150_000);
   const { page } = await cinema(browser, newEmail(), "up", { reducedMotion: "reduce", ...(theme === "Jour" ? {} : { viewport: devices["iPhone 15"].viewport, hasTouch: true, isMobile: true }) });
@@ -95,7 +137,7 @@ for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) e
   await open(page, "Dark"); await expect(page.getByRole("checkbox").first()).toBeVisible(); await page.getByRole("checkbox").first().click();
   const dark = await page.evaluate(() => location.hash.slice(2)); await open(page, "Ran"); const ran = await page.evaluate(() => location.hash.slice(2));
   const found: string[] = [];
-  for (const p of ["accueil", "collection", "watchlists", "series", "journal", "classements", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "echanges", "reglages", ran, dark]) {
+  for (const p of ["accueil", "collection", "watchlists", "series", "journal", "classements", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "echanges", "reglages", "profil", "personne/Akira%20Kurosawa", ran, dark]) {
     await go(page, p); await page.waitForTimeout(400);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     found.push(...r.violations.map((v) => `${p} : ${v.id}, ${v.nodes.length} élément(s), ex. ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message ?? v.nodes[0]!.failureSummary}`));

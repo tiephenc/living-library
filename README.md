@@ -139,6 +139,13 @@ Adresse : <https://tiephenc.github.io/living-library/cinema/>. Même compte et m
 2. **Clé TMDB** (facultative, gratuite, sans carte) : compte sur <https://www.themoviedb.org>, puis Paramètres > API > usage personnel. À coller dans **Réglages > Catalogue** ; elle suit vos appareils. Sans clé, les séries viennent de TVmaze et les films de Wikidata, avec peu d'affiches de films.
 3. **Letterboxd** : dans **Letterboxd et Bingers**, écrivez votre pseudo pour relier le journal, puis importez une fois l'export complet de Letterboxd.
 
+### Ce qu'on y fait
+
+- **Séries** : « À regarder » (à suivre, délaissées depuis un mois, pas commencées), « À venir » (calendrier des diffusions), et une fiche par épisode avec image, résumé, note et critique.
+- **Films** : les trois points d'une affiche, ou un appui long, ouvrent les actions rapides : vu, j'aime, à voir, étoiles, consigner, listes.
+- **Profil** : quatre films, chiffres, répartition des notes, temps passé. **Journal** : liste, calendrier d'affiches, critiques.
+- **Cinéastes et interprètes** : filmographie avec la part déjà vue. Elle demande la clé TMDB, comme la distribution des films, la note du public et la bande-annonce (un lien vers YouTube).
+
 ### Ce qui circule
 
 | Sens | Comment |
@@ -157,6 +164,10 @@ Le champ `known` d'une fiche ou d'un visionnage liste les services qui connaisse
 ### Données et développement
 
 Sous `users/{uid}/` : `screenTitles`, `viewings`, `screenLists`, `screenNotes`, `screenPreferences/main`, `screenConflicts`. Types dans [`src/domain/screen.ts`](src/domain/screen.ts). En local : `npm run emulators`, puis `npm run dev:cinema` et l'adresse `/cinema/`.
+
+La note ou la critique d'un épisode est un `viewing` avec `season` et `episode`. Elle reste ici : ni l'export Letterboxd ni l'archive pour Bingers ne la contiennent.
+
+Le logo des applications vient d'un seul tracé, [`src/ui/emblem.mjs`](src/ui/emblem.mjs). Après l'avoir modifié : `node scripts/icons.mjs`.
 
 Firestore arrête une règle après 1 000 opérations par écriture. Un test vérifie qu'il reste de la marge : relancez `npm run test:rules` après tout ajout de champ.
 

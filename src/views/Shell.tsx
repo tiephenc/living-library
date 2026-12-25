@@ -3,7 +3,8 @@ import type { SyncStatus } from "../data/sync";
 import { plural } from "../domain/text";
 import { Icon, type IconName } from "../ui/icons";
 import { IconButton, Sheet, useDesktop } from "../ui/kit";
-import { Mark, Plant } from "../ui/flora";
+import { Plant } from "../ui/flora";
+import { Mark } from "../ui/mark";
 import { go, useRoute } from "../ui/router";
 import { useApp } from "../ui/store";
 

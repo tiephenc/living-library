@@ -32,7 +32,7 @@ export function useBookIdeas() {
   }, []);
   const g: Gestures<Candidate> = {
     toast, wish: "À lire", done: "Déjà lu ? Notez‑le", cover: (c) => <Cover book={look(c)} />, detail: (c) => <Blurb c={c.item} />,
-    onWish: async (c) => { const id = await add(c, { owned: false }); toast(`« ${c.title} » rejoint vos livres à acheter`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
+    onWish: async (c) => { const id = await add(c, { owned: false }); toast(`« ${c.title} » rejoint vos envies`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
     onDone: async (c, rating) => { const id = await add(c, { rating }); await saveSession({ bookId: id, state: "finished", rating }); toast(`« ${c.title} » rejoint la bibliothèque`, { label: "Ouvrir", run: () => go(`livre/${id}`) }); },
   };
   return { d, g };

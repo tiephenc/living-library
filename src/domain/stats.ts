@@ -1,4 +1,5 @@
 import type { Book, Library, ReadingSession } from "./types";
+import { shelved } from "./filters";
 import { languageName } from "./text";
 
 export interface Count { label: string; value: number }
@@ -15,10 +16,11 @@ type Data = Pick<Library, "books" | "readingSessions">;
 /**
  * Tout est calculé sur les données réelles. On distingue :
  * - « livres lus » : ouvrages distincts terminés (ou marqués « lu » sans session) ;
- * - « lectures » : sessions terminées, relectures comprises.
+ * - « lectures » : sessions terminées, relectures comprises ;
+ * - « envies » : livres à lire qu'on ne possède pas, exclus de tous les autres chiffres.
  */
 export function computeStats(lib: Data) {
-  const owned = lib.books.filter((b) => b.owned);
+  const shelf = shelved(lib.books);
   const byId = new Map(lib.books.map((b) => [b.id, b]));
   const finished = lib.readingSessions.filter((s) => s.state === "finished" && byId.has(s.bookId));
   const logged = new Set(finished.map((s) => s.bookId));
@@ -28,9 +30,9 @@ export function computeStats(lib: Data) {
   const sized = readBooks.filter((b) => b.pageCount).sort((a, b) => a.pageCount! - b.pageCount!);
   const years = [...new Set(finished.map((s) => s.endDate?.slice(0, 4)).filter((y): y is string => !!y))].sort();
   return {
-    total: lib.books.length,
-    owned: owned.length,
-    wished: lib.books.length - owned.length,
+    total: shelf.length,
+    owned: shelf.filter((b) => b.owned).length,
+    wished: lib.books.length - shelf.length,
     read: readBooks.length,
     readings: finished.length,
     rereadings: finished.length - logged.size,
@@ -38,14 +40,14 @@ export function computeStats(lib: Data) {
     /** Livres lus sans nombre de pages : le total de pages est alors un minimum. */
     withoutPages: readBooks.filter((b) => !b.pageCount).length,
     undated: finished.filter((s) => !s.endDate).length + unlogged.length,
-    averageRating: average(lib.books.map((b) => b.rating).filter(isNumber)),
-    rated: lib.books.filter((b) => b.rating !== null).length,
+    averageRating: average(shelf.map((b) => b.rating).filter(isNumber)),
+    rated: shelf.filter((b) => b.rating !== null).length,
     longest: sized.at(-1) ?? null,
     shortest: sized[0] ?? null,
     authors: tally(readBooks.flatMap((b) => b.authors)),
     genres: tally(readBooks.flatMap((b) => b.genres)),
     languages: tally(readBooks.filter((b) => b.language).map((b) => languageName(b.language))),
-    ratings: Array.from({ length: 10 }, (_, i) => ({ label: String((i + 1) / 2).replace(".", ","), value: lib.books.filter((b) => b.rating === (i + 1) / 2).length })),
+    ratings: Array.from({ length: 10 }, (_, i) => ({ label: String((i + 1) / 2).replace(".", ","), value: shelf.filter((b) => b.rating === (i + 1) / 2).length })),
     years: years.map((y) => {
       const list = finished.filter((s) => s.endDate?.startsWith(y));
       return { label: y, value: list.length, pages: list.reduce((n, s) => n + pages(s.bookId), 0) };

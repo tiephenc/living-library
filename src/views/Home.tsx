@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Book } from "../domain/types";
 import { bookDimensions } from "../domain/dimensions";
-import { listBooks } from "../domain/filters";
+import { isWish, listBooks, shelved } from "../domain/filters";
 import { computeStats, yearReport } from "../domain/stats";
 import { authorsLabel, formatDate, formatRating, hash, isoDate, plural } from "../domain/text";
 import { BookTile, Cover } from "../ui/book";
@@ -69,15 +69,17 @@ export default function Home() {
   const { lib, byId, prefs, openAdd } = useApp();
   const year = new Date().getFullYear();
   const data = useMemo(() => {
-    const by = (f: (b: Book) => number) => [...lib.books].sort((a, b) => f(b) - f(a));
+    const shelf = shelved(lib.books);
+    const by = (f: (b: Book) => number, books = shelf) => [...books].sort((a, b) => f(b) - f(a));
     const finished = lib.readingSessions.filter((s) => s.state === "finished" && s.endDate).sort((a, b) => b.endDate!.localeCompare(a.endDate!));
     const passages = lib.quotes.filter((q) => q.text.length > 12);
     // Sélection du jour : un coup de cœur ou un livre très aimé, stable pendant la journée.
     const day = hash(isoDate());
-    const loved = lib.books.filter((b) => (b.favorite || (b.rating ?? 0) >= 4) && b.status !== "reading").sort((a, b) => (a.id < b.id ? -1 : 1));
+    const loved = shelf.filter((b) => (b.favorite || (b.rating ?? 0) >= 4) && b.status !== "reading").sort((a, b) => (a.id < b.id ? -1 : 1));
     return {
       reading: by((b) => b.updatedAt).filter((b) => b.status === "reading"),
       latest: by((b) => b.createdAt).filter((b) => b.owned).slice(0, 12),
+      wishes: by((b) => b.createdAt, lib.books.filter(isWish)).slice(0, 12),
       finished: finished.slice(0, 5),
       favorites: by((b) => b.rating ?? 0).filter((b) => b.favorite).slice(0, 12),
       quote: passages.length ? passages.sort((a, b) => (a.id < b.id ? -1 : 1))[day % passages.length]! : null,
@@ -99,6 +101,7 @@ export default function Home() {
         </Empty>
       )}
       {data.latest.length > 0 && <Row title="Derniers arrivés" href="#/bibliotheque" more="Toute la bibliothèque" books={data.latest} />}
+      {data.wishes.length > 0 && <Row title="Mes envies" href="#/envies" more="Toutes les envies" books={data.wishes} />}
 
       {lib.books.length > 0 && <BookIdeas />}
 

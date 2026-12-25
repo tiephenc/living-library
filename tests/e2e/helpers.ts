@@ -31,6 +31,7 @@ export async function addManual(page: Page, title: string, author = "") {
   await page.getByRole("button", { name: "Ajouter un livre" }).first().click();
   const d = page.getByRole("dialog");
   await d.getByRole("radio", { name: "Écrire" }).click();
+  await d.getByRole("button", { name: "Je l’ai, pas encore lu" }).click();
   await d.getByLabel("Titre", { exact: true }).fill(title);
   if (author) await d.getByLabel("Auteur").fill(author);
   await d.getByRole("button", { name: "Ajouter à la bibliothèque" }).click();

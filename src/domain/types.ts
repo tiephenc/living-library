@@ -44,7 +44,7 @@ export interface Book extends Entity {
   rating: number | null;
   tags: string[];
   collectionIds: string[];
-  /** false = livre souhaité, « à acheter ». */
+  /** false + « à lire » = une envie, hors de la bibliothèque (voir `isWish`). */
   owned: boolean;
   format: BookFormat;
   height: number | null;

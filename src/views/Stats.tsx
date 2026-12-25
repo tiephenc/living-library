@@ -21,7 +21,7 @@ export default function Stats({ year }: { year: number | null }) {
   const s = useMemo(() => computeStats(lib), [lib]);
   const years = [...new Set([...s.years.map((y) => Number(y.label)), new Date().getFullYear()])].sort((a, b) => b - a);
   if (year) return <Year year={year} years={years} />;
-  if (!lib.books.length) return <><PageHead title="Statistiques" /><Empty plant="palm" title="Rien à mesurer encore"><p>Les chiffres naîtront de vos lectures.</p></Empty></>;
+  if (!s.total) return <><PageHead title="Statistiques" /><Empty plant="palm" title="Rien à mesurer encore"><p>Les chiffres naîtront de vos lectures.</p></Empty></>;
   return (
     <div className="stats">
       <PageHead title="Statistiques"><span className="chips">{years.slice(0, 4).map((y) => <a key={y} className="chip" href={`#/statistiques/${y}`}>Bilan {y}</a>)}</span></PageHead>
@@ -30,7 +30,7 @@ export default function Stats({ year }: { year: number | null }) {
         {s.rereadings > 0 && <> dont {plural(s.rereadings, "relecture")}</>}. {s.pagesRead > 0 && <>Cela fait <b>{plural(s.pagesRead, "page tournée", "pages tournées")}</b>{s.withoutPages > 0 && <> au moins, car {plural(s.withoutPages, "livre lu n’a", "livres lus n’ont")} pas de nombre de pages</>}. </>}
         {s.averageRating !== null && <>Votre note moyenne est de <b>{formatRating(s.averageRating)} sur 5</b>.</>}
       </p>
-      <p className="hint">Un livre relu compte une fois dans les livres lus, et autant de fois que nécessaire dans les lectures.{s.undated > 0 && ` ${plural(s.undated, "lecture sans date n’apparaît", "lectures sans date n’apparaissent")} pas dans l’historique annuel.`}</p>
+      <p className="hint">{s.wished > 0 && <>{s.wished > 1 ? <>Vos <a href="#/envies">{s.wished} envies</a> ne sont pas comptées</> : <>Votre <a href="#/envies">envie</a> n’est pas comptée</>} ici. </>}Un livre relu compte une fois dans les livres lus, et autant de fois que nécessaire dans les lectures.{s.undated > 0 && ` ${plural(s.undated, "lecture sans date n’apparaît", "lectures sans date n’apparaissent")} pas dans l’historique annuel.`}</p>
       <div className="stats-grid">
         {s.years.length > 0 && <section><h2>Lectures par année</h2><Columns label="Lectures par année" data={s.years} unit={["lecture", "lectures"]} onPick={(y) => go(`statistiques/${y}`)} /></section>}
         {s.rated > 0 && <section><h2>Répartition des notes</h2><Columns label="Répartition des notes" data={s.ratings.map((r) => ({ ...r, full: `${r.label} sur 5` }))} unit={["livre", "livres"]} /></section>}

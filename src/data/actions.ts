@@ -4,6 +4,7 @@ import type {
   Book, BookList, Collection, Conflict, Entity, EntityMap, EntityName, Note, Preferences, Quote, ReadingSession, ReadingStatus, Review,
 } from "../domain/types";
 import { colorFor } from "../domain/dimensions";
+import { isWish } from "../domain/filters";
 import { isoDate, uid } from "../domain/text";
 import { local, type CoverRow } from "./db";
 import { equal } from "./merge";
@@ -70,6 +71,25 @@ export async function addBook(data: BookInput): Promise<string> {
   void navigator.storage?.persist?.();
   return id;
 }
+/** Mise en ligne de la séparation entre la bibliothèque et les envies. */
+export const WISHES_SINCE = Date.parse("2026-12-25T16:00:00Z");
+/**
+ * Avant cette date, « À lire » enregistrait le livre comme possédé, alors qu'il s'agissait d'une envie.
+ * Ces fiches sont corrigées une fois : la correction change leur date, qui les met hors d'atteinte ensuite.
+ * Un livre déjà lu et remis « à lire » a une lecture au journal : il reste en rayon.
+ */
+export async function separateWishes(): Promise<number> {
+  const db = local();
+  const read = new Set((await db.entity("readingSessions").toArray()).filter((s) => !s.deleted).map((s) => s.bookId));
+  const wishes = (await db.entity("books").toArray()).filter((b) => !b.deleted && b.owned && b.status === "to-read" && b.updatedAt < WISHES_SINCE && !read.has(b.id));
+  for (const b of wishes) await updateBook(b.id, { owned: false });
+  return wishes.length;
+}
+/** Une envie qu'on commence, ou qu'on a lue, entre dans la bibliothèque. */
+const entering = async (id: string, status: ReadingStatus) => {
+  const book = await local().entity("books").get(id);
+  return book && isWish(book) && status !== "to-read" ? { owned: true } : {};
+};
 export const updateBook = (id: string, patch: Patch<"books">, base?: Record<string, unknown>) => change("books", id, patch, base);
 export const trashBook = (id: string) => updateBook(id, { trashedAt: Date.now() });
 export const untrashBook = (id: string) => updateBook(id, { trashedAt: null });
@@ -121,8 +141,9 @@ export async function saveSession(data: Partial<Omit<ReadingSession, keyof Entit
   await change("readingSessions", id, existing ? data : { startDate: null, endDate: null, state: "finished", rating: null, thoughts: null, ...data });
   const all = (await db.entity("readingSessions").where("bookId").equals(data.bookId).toArray()).filter((s) => !s.deleted);
   const latest = all.sort((a, b) => stamp(b).localeCompare(stamp(a)) || b.createdAt - a.createdAt)[0]!;
+  const status = latest.state === "finished" ? "read" : latest.state;
   await updateBook(data.bookId, {
-    status: latest.state === "finished" ? "read" : latest.state,
+    status, ...(await entering(data.bookId, status)),
     ...(latest.id === id && latest.rating !== null ? { rating: latest.rating } : {}),
   });
   return id;
@@ -137,7 +158,7 @@ export async function setStatus(bookId: string, status: ReadingStatus) {
     const state = status === "read" ? "finished" : status;
     await saveSession({ bookId, state, endDate: state === "paused" ? null : isoDate() }, open.id);
   }
-  await updateBook(bookId, { status });
+  await updateBook(bookId, { status, ...(await entering(bookId, status)) });
 }
 
 export const saveReview = (data: Partial<Omit<Review, keyof Entity>> & { bookId: string }, id = uid(), base?: Record<string, unknown>) => track((async () => {

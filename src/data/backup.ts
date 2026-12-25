@@ -4,7 +4,7 @@ import type { Book, Entity, Library, Preferences } from "../domain/types";
 import { colorFor } from "../domain/dimensions";
 import { toIsbn13 } from "../domain/isbn";
 import { isoDate, normalize, uid } from "../domain/text";
-import { bookDefaults, change, DEFAULT_PREFS, notify } from "./actions";
+import { bookDefaults, change, DEFAULT_PREFS, notify, WISHES_SINCE } from "./actions";
 import { local, type CoverRow, type PendingOp } from "./db";
 import type { Table } from "dexie";
 import type { SyncEngine } from "./sync";
@@ -161,7 +161,10 @@ export async function applyImport(backup: Backup, duplicates: "merge" | "keep"):
     covers.push({ ...c, id, bookId });
     return { coverId: id, coverBytes: c.full.byteLength + c.thumb.byteLength };
   };
-  const ready = (b: Book): Book => ({ ...bookDefaults(b), ...b, coverId: null, coverBytes: 0, ...addCover(b.id, b.id) });
+  // Une sauvegarde d'avant la séparation des envies notait « à lire » comme possédé.
+  const before = Date.parse(backup.exportedAt) < WISHES_SINCE, opened = new Set(backup.readingSessions.map((s) => s.bookId));
+  const wish = (b: Book) => (before && b.status === "to-read" && !opened.has(b.id) ? { owned: false } : {});
+  const ready = (b: Book): Book => ({ ...bookDefaults(b), ...b, ...wish(b), coverId: null, coverBytes: 0, ...addCover(b.id, b.id) });
   const books = plan.added.map(ready), patches = new Map<string, Record<string, unknown>>();
   for (const { incoming, existing } of plan.duplicates) {
     if (duplicates === "keep") { books.push(ready(incoming)); continue; }

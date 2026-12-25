@@ -108,7 +108,7 @@ test("tous les catalogues muets : message clair et saisie manuelle", async ({ br
   await expect(page.getByRole("alert")).toContainText("Aucun catalogue ne répond");
   await page.getByRole("button", { name: "Écrire la fiche à la main" }).click();
   await expect(page.getByRole("dialog").getByLabel("Titre", { exact: true })).toHaveValue("Livre introuvable");
-  await page.getByRole("dialog").getByRole("button", { name: "Ajouter à la bibliothèque" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ajouter à mes envies" }).click();
   await openBook(page, "Livre introuvable");
 });
 
@@ -301,4 +301,27 @@ test("PWA : manifeste, service worker et ouverture à froid sans réseau", async
   await cold.goto("/#/bibliotheque");
   await expect(cold.locator(".tile", { hasText: "Livre de poche" })).toBeVisible();
   for (const p of ["journal", "classements", "carnet", "statistiques", "recherche", "reglages"]) { await go(cold, p); await expect(cold.locator("main h1").first()).toBeVisible(); }
+});
+
+test("envies : à part de la bibliothèque, puis en rayon d’un geste", async ({ browser }) => {
+  const { page, errors } = await open(browser);
+  await addManual(page, "Déjà en rayon");
+  await page.getByRole("button", { name: "Ajouter un livre" }).first().click();
+  const d = page.getByRole("dialog");
+  await d.getByRole("radio", { name: "Écrire" }).click();
+  await d.getByLabel("Titre", { exact: true }).fill("Seulement une envie");
+  await d.getByRole("button", { name: "Ajouter à mes envies" }).click();
+  await expect(d).toHaveCount(0);
+  await go(page, "bibliotheque");
+  await expect(page.locator(".tile")).toHaveCount(1);
+  await expect(page.locator(".page-head")).toContainText("1 livre");
+  await page.getByRole("link", { name: "1 envie", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Mes envies" })).toBeVisible();
+  await expect(page.locator(".tile")).toHaveText(/Seulement une envie/);
+  await openBook(page, "Seulement une envie");
+  await page.getByRole("button", { name: "Je l’ai déjà" }).click();
+  await expect(page.getByRole("button", { name: "Je ne l’ai pas, c’est une envie" })).toBeVisible();
+  await go(page, "bibliotheque");
+  await expect(page.locator(".tile")).toHaveCount(2);
+  expect(errors).toEqual([]);
 });

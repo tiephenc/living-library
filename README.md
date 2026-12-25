@@ -125,7 +125,7 @@ src/views/    écrans
 src/styles/   couleurs, composants, écrans
 ```
 
-Deux règles à respecter : toute écriture passe par `src/data/actions.ts`, et une version publiée du schéma local (`src/data/db.ts`) ne se modifie jamais, on en ajoute une nouvelle. Pour ajouter un catalogue, écrivez un `Provider` dans `src/data/catalog.ts`.
+Deux règles à respecter : toute écriture passe par `src/data/actions.ts`, et une version publiée du schéma local (`src/data/db.ts`) ne se modifie jamais, on en ajoute une nouvelle. Un livre « à lire » non possédé est une envie (`isWish`, dans `src/domain/filters.ts`) : il a sa page et ne compte ni sur les étagères ni dans les statistiques. Pour ajouter un catalogue, écrivez un `Provider` dans `src/data/catalog.ts`.
 
 Construire pour un autre chemin : `BASE_PATH=/mon-chemin npm run build`.
 

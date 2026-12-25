@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Album, Listen, MusicList, Pressing } from "../../src/domain/music";
-import { parseCsv } from "../../src/data/csv";
+import { parseCsv, toCsv } from "../../src/data/csv";
 import { local, openLocal } from "../../src/data/db";
 import { mergePatch } from "../../src/data/merge";
 import { addAlbum, purgeAlbum, rate, rateTrack, saveListen, saveRecord, spin, toggleLoved, updateAlbum } from "../../music/src/data/actions";
@@ -144,4 +144,11 @@ it("sauvegarde : tout revient, le jeton Discogs n’y est pas", async () => {
   await restoreBackup(parseBackup(file));
   const c = await all(); expect(c.albums[0]).toMatchObject({ title: "Pink Moon", rating: 4.5 }); expect(c.listens[0]!.review).toBe("Nuit."); expect(c.records).toHaveLength(1);
   await updateAlbum(id, { trashedAt: 1 }); expect((await album(id)).trashedAt).toBe(1);
+});
+
+describe("CSV", () => {
+  it("lit guillemets, virgules, retours à la ligne et marque d’ordre", () => {
+    expect(parseCsv('\uFEFFa,b\r\n"x, ""y""","1\n2"\n')).toEqual([["a", "b"], ['x, "y"', "1\n2"]]);
+    expect(parseCsv(toCsv(["a"], [['é"\n,'], [null]]))).toEqual([["a"], ['é"\n,'], [""]]);
+  });
 });

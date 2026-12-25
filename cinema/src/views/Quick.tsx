@@ -7,6 +7,7 @@ import { episodeLabel, peopleLabel, progress } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster } from "../ui/poster";
 import { DiscChips } from "./DiscShelf";
+import { discard } from "./Removing";
 import { Classify } from "./TitleView";
 import { ViewingForm } from "./ViewingForm";
 
@@ -34,6 +35,7 @@ export function Quick({ id, onClose }: { id: string; onClose: () => void }) {
           {next && <li><button type="button" onClick={async () => { await markSeen(t, [[next.s, next.e]], true); toast(`${t.title} : ${episodeLabel(next)} vu`); }}><Icon name="check" />{episodeLabel(next)} est vu<Icon name="next" size={16} /></button></li>}
           <li><button type="button" onClick={() => setStep("log")}><Icon name="journal" />{film ? "Consigner une séance" : "Écrire une critique"}<Icon name="next" size={16} /></button></li>
           <li><button type="button" onClick={() => setStep("lists")}><Icon name="list" />Ajouter à une liste<Icon name="next" size={16} /></button></li>
+          <li><button type="button" className="danger" onClick={() => { void discard([t], toast); onClose(); }}><Icon name="trash" />Supprimer de la collection</button></li>
         </ul>
       </div>
     </Sheet>

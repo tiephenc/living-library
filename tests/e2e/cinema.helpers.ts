@@ -1,8 +1,6 @@
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test";
-import { strToU8, zipSync } from "fflate";
 import { PASSWORD, quiet } from "./helpers";
 
-export const zip = (files: Record<string, string>) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));
 const svg = (hue: number, w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${hue} 45% 45%)"/><stop offset="1" stop-color="hsl(${hue + 50} 50% 16%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.65}" cy="${h * 0.35}" r="${w * 0.16}" fill="hsl(${hue + 30} 70% 75%)"/></svg>`;
 
 const FILMS = [
@@ -64,21 +62,21 @@ export async function addFound(page: Page, query: string, title: string, status 
   await d.getByRole("button", { name: `Ajouter ${title}`, exact: true }).click();
 }
 const year = new Date().getFullYear();
-/** Export Letterboxd d'exemple, dans la forme exacte des fichiers du service. */
-export const letterboxdExport = () => zip({
-  "watched.csv": `Date,Name,Year,Letterboxd URI\n${FILMS.slice(0, 5).map((f) => `${year}-01-02,${f.title},${f.y},https://boxd.it/${f.id}`).join("\n")}\n`,
-  "ratings.csv": `Date,Name,Year,Letterboxd URI,Rating\n${FILMS.slice(0, 5).map((f, i) => `${year}-01-02,${f.title},${f.y},https://boxd.it/${f.id},${5 - i * 0.5}`).join("\n")}\n`,
-  "diary.csv": `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n${FILMS.slice(0, 5).map((f, i) => `${year}-01-02,${f.title},${f.y},https://boxd.it/x${f.id},${5 - i * 0.5},${i === 1 ? "Yes" : ""},salle,${year - (i > 3 ? 1 : 0)}-0${i + 1}-1${i}`).join("\n")}\n`,
-  "reviews.csv": `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n${year}-01-02,Ran,1985,https://boxd.it/x11645,5,,"Le vent se lève sur les cendres, et les couleurs avec lui.",salle,${year}-01-10\n`,
-  "watchlist.csv": `Date,Name,Year,Letterboxd URI\n${FILMS.slice(5).map((f) => `${year}-01-02,${f.title},${f.y},https://boxd.it/${f.id}`).join("\n")}\n`,
-  "lists/trois-couleurs.csv": `Letterboxd list export v7\nDate,Name,Tags,URL,Description\n${year}-01-02,Trois couleurs,,https://boxd.it/l,Pour les soirs de pluie\n\nPosition,Name,Year,URL,Description\n1,Ran,1985,https://boxd.it/a,\n2,Stalker,1979,https://boxd.it/b,\n3,Dune,1984,https://boxd.it/c,\n`,
-});
-export async function importLetterboxd(page: Page) {
-  await page.evaluate(() => { location.hash = "#/echanges"; });
-  await page.getByLabel("Importer l’export Letterboxd").setInputFiles({ name: "letterboxd-t1ephen.zip", mimeType: "application/zip", buffer: letterboxdExport() });
-  await page.getByRole("dialog").getByRole("button", { name: "Importer", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "fiches attendent" })).toBeVisible();
+/** Une collection d'exemple, dont des titres marqués par un ancien import : ils doivent rester intacts. */
+const sample = () => {
+  const now = Date.now(), at = (n: number) => ({ createdAt: now + n });
+  return JSON.stringify({
+    app: "the-living-cinema", version: 1, exportedAt: new Date().toISOString(),
+    screenTitles: FILMS.map((f, i) => ({ id: `f${f.id}`, ...at(i), kind: "film", title: f.title, year: f.y, status: i < 5 ? "watched" : "watchlist", rating: i < 5 ? 5 - i * 0.5 : null, known: ["letterboxd"] })),
+    viewings: FILMS.slice(0, 5).map((f, i) => ({ id: `lb-${f.id}`, ...at(i), titleId: `f${f.id}`, date: `${year - (i > 3 ? 1 : 0)}-0${i + 1}-1${i}`, rating: 5 - i * 0.5, rewatch: i === 1, tags: ["salle"], known: ["letterboxd"], review: i ? null : "Le vent se lève sur les cendres, et les couleurs avec lui." })),
+    screenLists: [{ id: "trois-couleurs", ...at(0), name: "Trois couleurs", description: "Pour les soirs de pluie", titleIds: ["f11645", "f1398", "f841"], watchlist: true, visibility: "normal" }], screenNotes: [],
+  });
+};
+/** Remplit la collection comme on restaure une sauvegarde, puis complète les fiches depuis le catalogue. */
+export async function seed(page: Page) {
+  await page.evaluate(() => { location.hash = "#/reglages"; });
+  await page.getByLabel("Restaurer une sauvegarde").setInputFiles({ name: "living-cinema.json", mimeType: "application/json", buffer: Buffer.from(sample()) });
+  await expect(page.getByText("fiches attendent")).toBeVisible();
   await page.getByRole("button", { name: "Compléter" }).click();
   await expect(page.getByText("fiches traitées")).toBeVisible({ timeout: 30_000 });
 }

@@ -8,7 +8,7 @@ import { deleteViewing, ensureSeen, saveViewing, updateTitle } from "../data/act
 import { episodeLabel, type Episode } from "../domain/logic";
 import { useCinema } from "../store";
 
-/** Consigner un visionnage : date, note, critique, en une seule fiche, comme sur Letterboxd. */
+/** Consigner un visionnage : date, note, critique, en une seule fiche. */
 export function ViewingForm({ title: t, viewing: v, episode: at, onClose }: { title: Title; viewing?: Viewing; episode?: Episode; onClose: () => void }) {
   const { viewings, toast, byId } = useCinema();
   const others = useMemo(() => viewings.filter((x) => x.titleId === t.id && x.id !== v?.id), [viewings, t.id, v?.id]);

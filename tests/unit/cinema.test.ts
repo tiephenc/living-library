@@ -1,18 +1,13 @@
 import "fake-indexeddb/auto";
-import { strToU8, unzipSync, strFromU8, zipSync } from "fflate";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Title } from "../../src/domain/screen";
 import { local, openLocal } from "../../src/data/db";
 import { mergePatch } from "../../src/data/merge";
-import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, rateEpisode, saveNote, saveViewing, titleDefaults, updateTitle, viewingDefaults } from "../../cinema/src/data/actions";
+import { addTitle, deleteViewing, markSeen, purgeTitle, rate, rateEpisode, saveNote, saveViewing, titleDefaults, trashTitles, untrashTitles, viewingDefaults } from "../../cinema/src/data/actions";
 import { createBackup, parseBackup, restoreBackup } from "../../cinema/src/data/backup";
 import { fromTmdb, fromTvmaze, fromWikidata, toFields } from "../../cinema/src/data/catalog";
-import { parseCsv, toCsv } from "../../src/data/csv";
-import { apply, markSent, plan, read, readFeed, toBingers, toLetterboxd } from "../../cinema/src/data/exchange";
 import { CINEMA } from "../../cinema/src/data/space";
 import { airedEpisodes, candidates, computeStats, draw, lastSeen, monthCells, packDiscs, progress, shiftMonth, spent, statusFromSeen, upcoming, type Cinema } from "../../cinema/src/domain/logic";
-// @ts-expect-error script sans types
-import { merge as mergeFeed, parseRss } from "../../scripts/letterboxd.mjs";
 
 let n = 0;
 beforeEach(() => { openLocal(`cinema-${++n}`, CINEMA); });
@@ -21,7 +16,6 @@ const all = async (): Promise<Cinema> => {
   const get = async (t: "screenTitles" | "viewings" | "screenLists" | "screenNotes") => (await local().entity(t).toArray()).filter((e) => !e.deleted);
   return { titles: await get("screenTitles"), viewings: await get("viewings"), lists: await get("screenLists"), notes: await get("screenNotes") } as unknown as Cinema;
 };
-const zip = (files: Record<string, string>) => zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 
 describe("suivi des séries", () => {
   const s = title({ seasons: [{ n: 1, count: 3 }, { n: 2, count: 3 }], lastAired: { s: 2, e: 1, date: "2026-01-01", name: null }, nextAir: { s: 2, e: 2, date: "2026-01-08", name: null } });
@@ -66,129 +60,24 @@ describe("watchlist et statistiques", () => {
   });
 });
 
-describe("CSV", () => {
-  it("lit guillemets, virgules, retours à la ligne et marque d’ordre", () => {
-    expect(parseCsv('\uFEFFa,b\r\n"x, ""y""","1\n2"\n')).toEqual([["a", "b"], ['x, "y"', "1\n2"]]);
-    expect(parseCsv(toCsv(["a"], [['é"\n,'], [null]]))).toEqual([["a"], ['é"\n,'], [""]]);
+describe("suppression", () => {
+  it("met à la corbeille sans rien perdre, puis remet", async () => {
+    const a = await addTitle({ kind: "film", title: "Ran", disc: "dvd", rating: 4 }), b = await addTitle({ kind: "film", title: "Dune" }), c = await addTitle({ kind: "film", title: "Vertigo" });
+    await saveViewing({ titleId: a, date: "2026-01-01", review: "Le vent." });
+    await trashTitles([a, b], 5);
+    const at = async () => (await all()).titles.sort((x, y) => x.title.localeCompare(y.title)).map((t) => [t.title, t.trashedAt]);
+    expect(await at()).toEqual([["Dune", 5], ["Ran", 5], ["Vertigo", null]]); expect((await all()).viewings).toHaveLength(1);
+    await untrashTitles([a, b]);
+    expect(await at()).toEqual([["Dune", null], ["Ran", null], ["Vertigo", null]]);
+    expect((await all()).titles.find((t) => t.id === a)).toMatchObject({ disc: "dvd", rating: 4 });
+    await purgeTitle(c); expect((await all()).titles).toHaveLength(2);
   });
-});
-
-const LB = {
-  "watched.csv": "Date,Name,Year,Letterboxd URI\n2026-01-02,Ran,1985,https://boxd.it/a\n2026-01-02,Alien,1979,https://boxd.it/b\n",
-  "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n2026-01-02,Ran,1985,https://boxd.it/a,4.5\n",
-  "diary.csv": "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2026-01-02,Ran,1985,https://boxd.it/x,4.5,Yes,\"salle, ami\",2026-01-01\n",
-  "reviews.csv": "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n2026-01-02,Ran,1985,https://boxd.it/x,4.5,Yes,\"Le vent, <b>rouge</b>.\",\"salle, ami\",2026-01-01\n",
-  "watchlist.csv": "Date,Name,Year,Letterboxd URI\n2026-01-02,Dune,1984,https://boxd.it/c\n",
-  "likes/films.csv": "Date,Name,Year,Letterboxd URI\n2026-01-02,Ran,1985,https://boxd.it/a\n",
-  "lists/kurosawa.csv": "Letterboxd list export v7\nDate,Name,Tags,URL,Description\n2026-01-02,Kurosawa,,https://boxd.it/l,Le maître\n\nPosition,Name,Year,URL,Description\n1,Ran,1985,https://boxd.it/a,\n",
-  "deleted/diary.csv": "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2020-01-02,Effacé,2000,https://boxd.it/z,1,,,2020-01-01\n",
-};
-describe("Letterboxd", () => {
-  it("importe tout l’export, une seule fois, et n’en renvoie rien", async () => {
-    const run = async () => { const p = await plan(read(zip(LB), "letterboxd-t1ephen.zip")); await apply(p, "letterboxd"); return p; };
-    const first = await run();
-    expect(first.add).toHaveLength(3);
-    const c = await all(), ran = c.titles.find((t) => t.title === "Ran")!;
-    expect(c.titles.some((t) => t.title === "Effacé")).toBe(false);
-    expect(ran).toMatchObject({ status: "watched", rating: 4.5, favorite: true, year: 1985 });
-    expect(c.titles.find((t) => t.title === "Dune")!.status).toBe("watchlist");
-    expect(c.viewings).toHaveLength(1);
-    expect(c.viewings[0]).toMatchObject({ titleId: ran.id, date: "2026-01-01", rewatch: true, review: "Le vent, rouge.", tags: ["salle", "ami"] });
-    expect(c.lists[0]).toMatchObject({ name: "Kurosawa", titleIds: [ran.id] });
-    const again = await run();
-    expect([again.add, again.update, again.viewings, again.known, again.lists]).toEqual([[], [], [], [], []]);
-    expect(toLetterboxd(await all()).count).toBe(0);
-  });
-  it("n’exporte que les nouveautés, au format demandé", async () => {
-    await apply(await plan(read(zip(LB), "x.zip")), "letterboxd");
-    const id = await addTitle({ kind: "film", title: "Rashōmon", year: 1950, tmdbId: 548, people: ["Akira Kurosawa"] });
-    await addTitle({ kind: "film", title: "Playtime", year: 1967 }); await addTitle({ kind: "series", title: "Dark" });
-    await saveViewing({ titleId: id, date: "2026-02-02", rating: 4, review: "Pluie, « vérité »" });
-    const out = toLetterboxd(await all());
-    expect(out.files.map((f) => f.name)).toEqual(["letterboxd-films-vus.csv", "letterboxd-watchlist.csv"]);
-    expect(parseCsv(out.files[0]!.text)[1]).toEqual(["548", "", "Rashōmon", "1950", "Akira Kurosawa", "4", "2026-02-02", "", "", "Pluie, « vérité »"]);
-    expect(parseCsv(out.files[1]!.text).map((r) => r[2])).toEqual(["Title", "Playtime"]);
-    await markSent(out, "letterboxd");
-    expect(toLetterboxd(await all()).count).toBe(0);
+  it("un titre venu d’un ancien import reste modifiable", async () => {
+    const id = await addTitle({ kind: "film", title: "Ran", status: "watched", known: ["letterboxd"] }), v = await saveViewing({ titleId: id, date: "2026-01-01", known: ["letterboxd"] }, "lb-ancien");
     await rate((await local().entity("screenTitles").get(id))!, 5);
-    expect(toLetterboxd(await all()).count).toBe(1);
+    const c = await all(); expect(c.titles[0]).toMatchObject({ rating: 5, known: ["letterboxd"] }); expect(c.viewings[0]).toMatchObject({ id: v, rating: 5 });
+    await deleteViewing(c.viewings[0]!); expect((await all()).viewings).toHaveLength(0);
   });
-  it("une modification faite pendant l’import reste à envoyer", async () => {
-    const id = await addTitle({ kind: "film", title: "Ran", status: "watched" }), out = toLetterboxd(await all());
-    await updateTitle(id, { rating: 3 });
-    await markSent(out, "letterboxd");
-    expect(toLetterboxd(await all()).count).toBe(1);
-  });
-});
-
-const RSS = `<?xml version='1.0' encoding='utf-8'?><rss version="2.0"><channel><title>Letterboxd - T1EPHEN</title>
-<item><title>L'Avventura, 1960 - ★★★★</title><guid isPermaLink="false">letterboxd-review-2</guid><letterboxd:watchedDate>2026-12-20</letterboxd:watchedDate><letterboxd:rewatch>No</letterboxd:rewatch><letterboxd:filmTitle>L&#039;Avventura</letterboxd:filmTitle><letterboxd:filmYear>1960</letterboxd:filmYear><letterboxd:memberRating>4.0</letterboxd:memberRating><letterboxd:memberLike>Yes</letterboxd:memberLike><tmdb:movieId>5165</tmdb:movieId><description><![CDATA[ <p><img src="https://a.ltrbxd.com/x.jpg"/></p> <p>L'île &amp; le vide.</p> <p>Suite.</p> ]]></description></item>
-<item><title>Ran, 1985</title><guid isPermaLink="false">letterboxd-watch-1</guid><letterboxd:watchedDate>2026-12-19</letterboxd:watchedDate><letterboxd:rewatch>Yes</letterboxd:rewatch><letterboxd:filmTitle>Ran</letterboxd:filmTitle><letterboxd:filmYear>1985</letterboxd:filmYear><tmdb:movieId>11645</tmdb:movieId><description><![CDATA[ <p><img src="https://a.ltrbxd.com/y.jpg"/></p> <p>Watched on Saturday December 19, 2026.</p> ]]></description></item>
-<item><title>Une liste</title><guid isPermaLink="false">letterboxd-list-3</guid><description><![CDATA[<ul></ul>]]></description></item></channel></rss>`;
-describe("journal Letterboxd relevé", () => {
-  const feed = () => mergeFeed(null, "T1EPHEN", parseRss(RSS));
-  it("lit le flux et garde les entrées qui en sont sorties", () => {
-    expect(feed().entries).toHaveLength(2);
-    expect(feed().entries[0]).toMatchObject({ title: "L'Avventura", year: 1960, tmdbId: 5165, rating: 4, liked: true, rewatch: false, date: "2026-12-20" });
-    expect(feed().entries[1]).toMatchObject({ review: null, rewatch: true, rating: null });
-    expect(mergeFeed(feed(), "t1ephen", []).entries).toHaveLength(2);
-    expect(mergeFeed(feed(), "autre", []).entries).toHaveLength(0);
-  });
-  it("s’ajoute sans doublon et respecte les suppressions", async () => {
-    const run = async () => { const p = await plan(readFeed(feed()), true); await apply(p, "letterboxd"); return p.viewings.length; };
-    expect(await run()).toBe(2); expect(await run()).toBe(0);
-    let c = await all();
-    expect(c.viewings.find((v) => v.date === "2026-12-20")!.review).toBe("L'île & le vide.\n\nSuite.");
-    expect(toLetterboxd(c).count).toBe(0);
-    await deleteViewing(c.viewings.find((v) => v.date === "2026-12-20")!);
-    expect(await run()).toBe(0);
-    await purgeTitle(c.titles.find((t) => t.title === "Ran")!.id);
-    expect(await run()).toBe(0);
-    // Revu depuis : le film purgé revient, avec ce seul visionnage.
-    const next = readFeed({ ...feed(), entries: [{ ...feed().entries[1], date: "2026-12-24" }] });
-    await apply(await plan(next, true), "letterboxd");
-    c = await all();
-    expect(c.viewings.filter((v) => v.date === "2026-12-24")).toHaveLength(1);
-    expect(c.titles.filter((t) => t.title === "Ran")).toHaveLength(1);
-  });
-  it("deux appareils créent les mêmes identifiants", async () => {
-    await apply(await plan(readFeed(feed()), true), "letterboxd"); const a = (await all()).titles.map((t) => t.id).sort();
-    openLocal(`cinema-${++n}`, CINEMA);
-    await apply(await plan(readFeed(feed()), true), "letterboxd"); expect((await all()).titles.map((t) => t.id).sort()).toEqual(a);
-    expect(letterboxdId("Ran", 1985, "2026-12-19")).toBe(letterboxdId("RAN", 1985, "2026-12-19"));
-  });
-});
-
-describe("Bingers", () => {
-  const BG = {
-    "library.csv": "type,title,year,tmdb_id,tvdb_id,status\nmovie,Ran,1985,11645,,watched\nshow,Dark,2017,70523,334824,watching\nmovie,Dune,1984,841,,watch_later\n",
-    "watches.csv": "type,title,season,episode,tmdb_id,tvdb_id,first_watched_at,last_watched_at\nmovie,Ran,,,11645,,2026-01-01T20:00:00Z,2026-01-01T20:00:00Z\nepisode,Dark,1,1,70523,334824,2026-01-03T20:00:00Z,\nepisode,Dark,1,2,70523,334824,2026-01-04T20:00:00Z,\n",
-    "ratings.csv": "type,title,tmdb_id,rating\nmovie,Ran,11645,4.5\n",
-  };
-  it("importe films, épisodes et watchlist, une seule fois", async () => {
-    const p = await plan(read(zip(BG), "bingers.zip")); await apply(p, "bingers");
-    const c = await all(), dark = c.titles.find((t) => t.title === "Dark")!;
-    expect(dark).toMatchObject({ kind: "series", tmdbId: 70523, seen: ["1:1:2026-01-03", "1:2:2026-01-04"], status: "watching" });
-    expect(c.titles.find((t) => t.title === "Ran")).toMatchObject({ kind: "film", rating: 4.5, status: "watched" });
-    expect(c.titles.find((t) => t.title === "Dune")!.status).toBe("watchlist");
-    const again = await plan(read(zip(BG), "bingers.zip"));
-    expect([again.add, again.viewings, again.episodes]).toEqual([[], [], 0]);
-    expect(toBingers(c).count).toBe(0);
-  });
-  it("signale un fichier dont les colonnes sont inconnues", () => {
-    expect(read(zip({ "library.csv": "foo,bar\n1,2\n" }), "b.zip").notes[0]).toMatch(/foo, bar/);
-  });
-  it("prépare une archive au format Trakt", async () => {
-    const f = await addTitle({ kind: "film", title: "Ran", year: 1985, tmdbId: 11645 }); await saveViewing({ titleId: f, date: "2026-01-01", rating: 4.5 });
-    const s = await addTitle({ kind: "series", title: "Dark", tvdbId: 334824, seasons: [{ n: 1, count: 10 }] }); await markSeen((await local().entity("screenTitles").get(s))!, [[1, 1]], true, "2026-01-02");
-    const out = toBingers(await all()), files = Object.fromEntries(Object.entries(unzipSync(out.zip)).map(([k, v]) => [k, JSON.parse(strFromU8(v))]));
-    expect(files["watched-history-1.json"]).toMatchObject([{ type: "movie", watched_at: "2026-01-01T20:00:00.000Z", movie: { title: "Ran" } }, { type: "episode", episode: { season: 1, number: 1 }, show: { title: "Dark" } }]);
-    expect(files["watched-movies.json"][0]).toMatchObject({ plays: 1, last_watched_at: "2026-01-01T20:00:00.000Z", movie: { title: "Ran", ids: { tmdb: 11645 } } });
-    expect(files["watched-shows.json"][0]).toMatchObject({ show: { ids: { tvdb: 334824 } }, seasons: [{ number: 1, episodes: [{ number: 1, plays: 1 }] }] });
-    expect(files["ratings-movies.json"][0].rating).toBe(9);
-    await markSent(out, "bingers"); expect(toBingers(await all()).count).toBe(0);
-  });
-  it("refuse un fichier étranger", () => { expect(() => read(strToU8("a,b\n"), "budget.csv")).toThrow(/ne ressemble/); expect(() => read(strToU8("x"), "a.zip")).toThrow(/archive/); });
 });
 
 describe("sauvegarde", () => {

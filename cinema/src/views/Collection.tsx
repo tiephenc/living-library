@@ -10,6 +10,7 @@ import { filterTitles, sortTitles, SORTS, STATUS, type Filters } from "../domain
 import { useCinema } from "../store";
 import { Tile } from "../ui/poster";
 import { DiscShelf } from "./DiscShelf";
+import { Removing } from "./Removing";
 
 const VIEW = "tlc-presentation";
 export default function Collection() {
@@ -19,7 +20,7 @@ export default function Collection() {
   const [books, setBooks] = useState(params.has("livres"));
   // Propre à chaque appareil : l'étagère sur l'ordinateur, les affiches sur le téléphone, par exemple.
   const [view, setView] = useState<"grid" | "shelf">(() => (localStorage.getItem(VIEW) === "shelf" ? "shelf" : "grid"));
-  const [panel, setPanel] = useState(false);
+  const [panel, setPanel] = useState(false), [removing, setRemoving] = useState(false);
   const field = useRef<HTMLInputElement>(null), asked = params.get("chercher");
   useEffect(() => { if (asked) field.current?.focus(); }, [asked]);
   const query = useDeferredValue(f.query);
@@ -37,12 +38,14 @@ export default function Collection() {
           <Segmented<"grid" | "shelf"> label="Présentation" iconsOnly value={view} onChange={(v) => { setView(v); localStorage.setItem(VIEW, v); }} options={[{ value: "grid", label: "Affiches", icon: "grid" }, { value: "shelf", label: "Étagère à DVD", icon: "shelf" }]} />
           <Segmented<Kind | "all"> label="Type" value={f.kind ?? "all"} onChange={(k) => setF({ ...f, kind: k === "all" ? undefined : k })} options={[{ value: "all", label: "Tout" }, { value: "film", label: "Films" }, { value: "series", label: "Séries" }]} />
           <Button icon="filter" onClick={() => setPanel(true)} aria-label={count ? `Filtres (${count} actifs)` : "Filtres"}><span className="btn-text">Filtres</span>{count > 0 && <b className="count">{count}</b>}</Button>
+          {view === "grid" && shown.length > 0 && <Button icon="trash" onClick={() => setRemoving(true)} aria-label="Supprimer des titres"><span className="btn-text">Supprimer</span></Button>}
           <span className="sort"><select aria-label="Trier par" value={prefs.sort} onChange={(e) => void savePrefs({ sort: e.target.value as ScreenSort })}>{Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><IconButton icon={prefs.dir === "asc" ? "up" : "down"} label={prefs.dir === "asc" ? "Ordre croissant" : "Ordre décroissant"} size={17} onClick={() => void savePrefs({ dir: prefs.dir === "asc" ? "desc" : "asc" })} /></span>
         </div>
       </div>
       {!shown.length ? <Empty plant="palm" title={titles.length ? "Aucun titre ne correspond" : "La collection est vide"}>{titles.length ? <><p>Élargissez la recherche, ou ajoutez ce titre.</p><div className="row"><Button onClick={clear}>Tout afficher</Button>{f.query && <Button kind="primary" icon="plus" onClick={() => openAdd({ text: f.query })}>Ajouter « {f.query} »</Button>}</div></> : <Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un titre</Button>}</Empty>
         : view === "shelf" ? <DiscShelf titles={shown} />
         : <><div className="grid">{shown.slice(0, n).map((t) => <Tile key={t.id} title={t} />)}</div>{sentinel}</>}
+      {removing && <Removing titles={shown} onClose={() => setRemoving(false)} />}
       {panel && (
         <Sheet title="Filtres" side onClose={() => setPanel(false)} footer={<><Button onClick={clear}>Effacer</Button><Button kind="primary" onClick={() => setPanel(false)}>Voir {plural(shown.length, "titre")}</Button></>}>
           <div className="filters">

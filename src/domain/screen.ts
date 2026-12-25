@@ -4,7 +4,7 @@ import type { Conflict, Direction, Entity } from "./types";
 export type Kind = "film" | "series";
 export type Disc = "dvd" | "bluray" | "uhd";
 export type WatchStatus = "watchlist" | "watching" | "watched" | "paused" | "abandoned";
-/** Service qui connaît déjà cette information : elle ne lui sera pas renvoyée. */
+/** Trace d'anciens échanges, retirés depuis. Les règles Firestore exigent encore le champ `known`, qui ne sert plus. */
 export type Service = "letterboxd" | "bingers";
 
 export interface Season { n: number; count: number }
@@ -97,7 +97,6 @@ export interface ScreenPreferences extends Entity {
   dir: Direction;
   yearlyGoal: number | null;
   tmdbKey: string | null;
-  letterboxdUser: string | null;
   /** Les quatre films du profil, dans l'ordre. */
   topFilms: string[];
 }

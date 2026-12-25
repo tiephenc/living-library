@@ -6,6 +6,7 @@ import { collection, getDocs, limit, query } from "firebase/firestore";
 import type { Title } from "../domain/screen";
 import type { Book, ReadingSession } from "../domain/types";
 import type { Candidate, Liked } from "../domain/taste";
+import type { About } from "./about";
 import { localTable } from "./bridge";
 import { local } from "./db";
 import { firebase } from "./firebase";
@@ -19,10 +20,11 @@ export function likedBooks(books: Book[], sessions: ReadingSession[] = []): Like
   return books.map((b) => ({ medium: "book", id: b.id, title: b.title, people: b.authors ?? [], genres: b.genres ?? [], rating: b.rating ?? null, favorite: !!b.favorite, state: b.status === "read" ? "done" : b.status === "abandoned" ? "dropped" : b.status === "to-read" ? "wish" : "doing", at: last.get(b.id) || b.createdAt }));
 }
 export const likedTitles = (titles: Title[], last = new Map<string, string>()): Liked[] =>
-  titles.map((t) => ({ medium: t.kind, id: t.id, title: t.title, people: t.people ?? [], genres: t.genres ?? [], rating: t.rating ?? null, favorite: !!t.favorite, state: t.status === "watched" ? "done" : t.status === "abandoned" ? "dropped" : t.status === "watchlist" ? "wish" : "doing", at: time(last.get(t.id)) || t.createdAt, tmdbId: t.tmdbId }));
+  titles.map((t) => ({ medium: t.kind, id: t.id, title: t.title, people: t.people ?? [], genres: t.genres ?? [], rating: t.rating ?? null, favorite: !!t.favorite, state: t.status === "watched" ? "done" : t.status === "abandoned" ? "dropped" : t.status === "watchlist" ? "wish" : "doing", at: time(last.get(t.id)) || t.createdAt, tmdbId: t.tmdbId, year: t.year }));
 interface AlbumLike { id: string; title: string; artists?: string[]; genres?: string[]; rating?: number | null; favorite?: boolean; status?: string; createdAt: number }
-export const likedAlbums = (albums: AlbumLike[]): Liked[] =>
-  albums.map((a) => ({ medium: "album", id: a.id, title: a.title, people: a.artists ?? [], genres: a.genres ?? [], rating: a.rating ?? null, favorite: !!a.favorite, state: a.status === "listened" ? "done" : a.status === "abandoned" ? "dropped" : "wish", at: a.createdAt }));
+/** Sans statut, un album est là pour son disque : le posséder ou le chercher dit déjà quelque chose. */
+export const likedAlbums = (albums: AlbumLike[], last = new Map<string, string>()): Liked[] =>
+  albums.map((a) => ({ medium: "album", id: a.id, title: a.title, people: a.artists ?? [], genres: a.genres ?? [], rating: a.rating ?? null, favorite: !!a.favorite, state: a.status === "listened" ? "done" : a.status === "abandoned" ? "dropped" : a.status === "none" ? "doing" : "wish", at: time(last.get(a.id)) || a.createdAt }));
 
 // ───────────── Les deux autres applications ─────────────
 
@@ -66,6 +68,12 @@ export async function skip(key: string, on = true) {
     return next;
   });
 }
+
+// Résumés et couvertures déjà trouvés. « null » : cherché sans succès, à revoir dans une semaine.
+export interface Shown { at: number; about: About | null }
+const SHOWN = "decouvrir:resumes";
+export const readShown = async () => new Map(Object.entries(((await local().meta.get(SHOWN))?.value as Record<string, Shown> | undefined) ?? {}).filter(([, x]) => x.about || Date.now() - x.at < WEEK));
+export const writeShown = (all: Map<string, Shown>) => local().meta.put({ key: SHOWN, value: Object.fromEntries([...all].sort((a, b) => b[1].at - a[1].at).slice(0, 400)) });
 
 /** Lance plusieurs recherches, quelques-unes à la fois. Une panne n'arrête pas les autres. */
 export async function sweep<T>(jobs: { source: string; run: () => Promise<Candidate<T>[]> }[], signal: AbortSignal, width = 4): Promise<{ items: Candidate<T>[]; failed: string[] }> {

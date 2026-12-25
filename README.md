@@ -190,11 +190,13 @@ Sous `users/{uid}/` : `musicAlbums`, `musicListens`, `musicRecords`, `musicLists
 
 ## 8. Découvrir : les recommandations
 
-La page « Découvrir » et la rangée « Pour vous » de l'accueil proposent des nouveautés et des œuvres à découvrir dans la bibliothèque et le cinéma, d'après vos notes, vos coups de cœur, ce que vous terminez, souhaitez ou abandonnez. Chaque idée dit pourquoi elle est là. Les autres collections comptent aussi, moins que celle où l'on se trouve, et les adaptations relient livres et films.
+La page « Découvrir » et la rangée « Pour vous » de l'accueil proposent des nouveautés et des œuvres à découvrir dans les trois applications, d'après vos notes, vos coups de cœur, ce que vous terminez, souhaitez ou abandonnez. Chaque idée montre sa couverture ou son affiche, un résumé et la raison pour laquelle elle vous irait ; sans image ou sans résumé, elle n'est pas affichée. Toutes partent de vos entrées : œuvres voisines, mêmes auteurs, ou nouveautés déjà parues dans la veine de ce que vous aimez. Les autres collections comptent aussi, moins que celle où l'on se trouve, les adaptations relient livres et films, et les bandes originales, films et albums.
 
 - `src/domain/taste.ts` : profil de goûts et classement, sans réseau. Une note se lit selon votre moyenne ; au plus deux œuvres par personne et trois par raison.
 - `src/data/discover-books.ts` : Open Library, BnF, Google Books si sa clé est là, Wikidata pour les livres à l'origine d'un film.
 - `cinema/src/data/discover.ts` : TMDB avec la clé ; sinon TVmaze et Wikidata, moins riches pour les films.
+- `music/src/data/discover.ts` : ListenBrainz (artistes voisins, albums les plus écoutés) et MusicBrainz (parutions, bandes originales), sans compte ni clé. Seuls les titres d'albums et d'artistes utiles à la recherche leur sont envoyés.
+- `src/data/about.ts` : résumés, du catalogue d'origine sinon de Wikipédia (français, puis anglais), et contrôle des images.
 - `src/data/discover.ts` et `src/ui/discover.tsx` : mémoire, page et rangée communes. Une nouvelle application fournit sa recherche et ses gestes d'ajout.
 
 Tout est gratuit et calculé dans le navigateur. Les catalogues sont relus une fois par jour, quand vos œuvres préférées changent, ou à la demande. Rien n'est écrit dans Firestore : « Pas pour moi » vaut pour l'appareil où vous l'avez dit. Si une autre collection n'a jamais été ouverte sur l'appareil, ses 400 premières fiches au plus sont lues dans Firestore, une fois par semaine.

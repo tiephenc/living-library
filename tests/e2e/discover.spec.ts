@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { cinema, importLetterboxd, inspect, setKey } from "./cinema.helpers";
+import { cinema, inspect, seed, setKey } from "./cinema.helpers";
 import { device, go, newEmail, restoreSample, table } from "./helpers";
 
 const SHOTS = process.env.CAPTURES;
@@ -71,7 +71,7 @@ test("bibliothèque : idées selon les notes, ajout, refus, et rangée d’accue
 
 test("cinéma : sorties, titres voisins, et les livres aimés entrent en compte", async ({ browser }) => {
   const { page, errors } = await cinema(browser, newEmail(), "up");
-  await setKey(page); await importLetterboxd(page);
+  await setKey(page); await seed(page);
   await go(page, "decouvrir");
   const idea = page.locator(".idea").filter({ has: page.getByText("Dune, troisième partie", { exact: true }) });
   await expect(idea).toBeVisible({ timeout: 40_000 });

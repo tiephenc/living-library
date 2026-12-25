@@ -92,7 +92,7 @@
 .plate-new { min-height: 128px; border-radius: 6px; } .pick { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 20px; align-items: start; animation: rise .3s var(--ease) both; } .pick h3 { font-size: 1.500rem; margin-bottom: 6px; } .pick .hint { margin-top: 10px; }
 .list-page .sortable li { grid-template-columns: 34px minmax(0, 1fr) auto; } .sortable [data-done] a { opacity: .68; } .sortable [data-done] .rank-n { color: var(--moss); }
 .list-page .list-hero .poster { width: 100%; } .diary-link { min-width: 0; } .diary-link strong { font-family: var(--serif); font-size: 1.100rem; line-height: 1.250; display: block; } .diary-link span { font-size: .9rem; color: var(--ink-2); }
-.settings h3 { margin-top: 8px; } .steps { list-style: decimal; padding-left: 22px; display: grid; gap: 10px; } .steps a, .settings p a { text-decoration: underline; text-underline-offset: 3px; } .legacy progress { flex-basis: 100%; }
+.settings h3 { margin-top: 8px; } .settings p a { text-decoration: underline; text-underline-offset: 3px; } .legacy progress { flex-basis: 100%; }
 .actions, .episode-sheet { min-width: 0; } .mark { --mark-disc: #d9a957; }
 .person > .hint { margin-bottom: 20px; }
 .phone .banner ~ .view .openair { padding-top: 34px; }
@@ -107,6 +107,8 @@
 .case-face { flex: none; margin-inline: 6px; padding: 7px 0 0; border-radius: 3px; background: #17141a; transition: transform .24s var(--ease); height: var(--h); } .case-face[data-disc="bluray"] { background: #0f5fa8; } .case-face .poster { height: 100%; width: 100%; aspect-ratio: auto; border-radius: 0 0 3px 3px; }
 .case:focus-visible, .case-face:focus-visible { transform: translateY(-10px); } @media (hover: hover) { .case:hover, .case-face:hover { transform: translateY(-10px); } }
 .disc-picker { margin-top: 6px; } .disc-picker em { font: 650 .82rem var(--sans); color: var(--moss); }
-.disc-tools .segmented { width: 250px; } .phone .disc-tools .segmented { width: 100%; } .phone .disc-tools select { flex: 1; min-width: 0; }
+.disc-tools .segmented { width: 250px; } .phone .disc-tools .segmented { width: 100%; } .phone .disc-tools select { flex: 1 1 100%; } .phone .disc-tools .btn { flex: 1; }
 /* La lune se lève derrière la toile : ni les palmes ni la barre du haut ne la coupent. */
 .moon { position: absolute; z-index: -1; right: 13%; top: -23px; width: 76px; height: 76px; border-radius: 50%; background: var(--c-moon); box-shadow: 0 0 34px 4px color-mix(in srgb, var(--c-moon) 34%, transparent); } .desk .moon { top: -40px; width: 104px; height: 104px; }
+.menu-list button.danger { color: var(--bordeaux); }
+.remove-picker { margin-top: 6px; } .remove-picker button[aria-pressed="true"] { color: var(--bordeaux); } .remove-picker button[aria-pressed="true"] strong { text-decoration: line-through; }

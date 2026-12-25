@@ -8,6 +8,7 @@ import { updateTitle } from "../data/actions";
 import { DISC, KIND, packDiscs, peopleLabel, type Boxed } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster, useHold } from "../ui/poster";
+import { Removing } from "./Removing";
 
 const FORMATS = Object.entries(DISC) as [Disc, string][];
 /** Le boîtier qu'on possède : retoucher le format l'enlève. */
@@ -25,7 +26,7 @@ export function DiscShelf({ titles }: { titles: Title[] }) {
   const { titles: all } = useCinema(), owned = all.some((t) => t.disc);
   const [scope, setScope] = useState<"mine" | "all" | null>(null), what = scope ?? (owned ? "mine" : "all");
   const [group, setGroup] = useState<Group>("none");
-  const [sorting, setSorting] = useState(false);
+  const [sorting, setSorting] = useState(false), [removing, setRemoving] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => { const o = new ResizeObserver(([e]) => setWidth(Math.floor(e!.contentRect.width))); o.observe(ref.current!); return () => o.disconnect(); }, []);
@@ -43,6 +44,7 @@ export function DiscShelf({ titles }: { titles: Title[] }) {
         <Segmented<"mine" | "all"> label="Sur l’étagère" value={what} onChange={setScope} options={[{ value: "mine", label: "Mes disques" }, { value: "all", label: "Tout" }]} />
         <select className="input" aria-label="Regrouper l’étagère" value={group} onChange={(e) => setGroup(e.target.value as Group)}>{Object.entries(GROUPS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <Button icon="plus" onClick={() => setSorting(true)} aria-label="Ranger des disques">Ranger</Button>
+        <Button icon="trash" disabled={!shown.length} onClick={() => setRemoving(true)} aria-label="Supprimer des titres">Supprimer</Button>
       </div>
       <p className="hint">{what === "mine" ? (shown.length ? plural(shown.length, "disque") : "Aucun disque ici pour l’instant. Touchez « Ranger des disques » pour indiquer ceux que vous possédez.") : owned ? "Toute la collection, comme si vous l’aviez en boîtiers." : "Toute la collection, en boîtiers. Indiquez vos disques pour n’afficher qu’eux."}</p>
       <div className="shelves discs" ref={ref} style={{ "--h": `${height}px` } as CSSProperties}>
@@ -58,6 +60,7 @@ export function DiscShelf({ titles }: { titles: Title[] }) {
       </div>
       {sentinel}
       {sorting && <Sorting onClose={() => { setSorting(false); setScope(null); }} />}
+      {removing && <Removing titles={shown} onClose={() => setRemoving(false)} />}
     </>
   );
 }

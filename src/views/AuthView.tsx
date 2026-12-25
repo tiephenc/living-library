@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { firebase } from "../data/firebase";
 import { Button, Field } from "../ui/kit";
-import { Mark, Plant } from "../ui/flora";
+import { Plant } from "../ui/flora";
+import { Mark } from "../ui/mark";
 
 export function authMessage(e: unknown): string {
   switch ((e as { code?: string }).code) {

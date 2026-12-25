@@ -39,14 +39,3 @@ export const Tile = memo(function Tile({ title: t }: { title: Title }) {
     </a>
   );
 });
-
-/** Marque : une feuille dans le faisceau d'un projecteur. */
-export function CinemaMark({ size = 34 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 11h38v24H5zM16 43h16M24 35v8" />
-      <path d="M24 31C15 27 15 19 24 14.500c9 4.500 9 12.500 0 16.500Z" fill="currentColor" stroke="none" />
-      <path d="M10 16v.01M10 23v.01M10 30v.01M38 16v.01M38 23v.01M38 30v.01" strokeWidth="2.600" />
-    </svg>
-  );
-}

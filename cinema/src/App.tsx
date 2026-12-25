@@ -11,7 +11,7 @@ import { CINEMA } from "./data/space";
 import { syncFeed } from "./data/feed";
 import { incomplete, refreshAll, stale } from "./data/refresh";
 import { Context, useCinemaData, type AddOptions, type CinemaState } from "./store";
-import { CinemaMark } from "./ui/poster";
+import { Mark } from "../../src/ui/mark";
 import { AddTitle } from "./views/AddTitle";
 import Collection from "./views/Collection";
 import Home from "./views/Home";
@@ -22,8 +22,8 @@ import Watchlists from "./views/Watchlists";
 const pages = { Series: () => import("./views/Series"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings") };
 const Series = lazy(pages.Series), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings);
 
-const Splash = ({ text = "La lumière baisse…" }) => <div className="splash"><CinemaMark size={56} /><p className="aside">{text}</p></div>;
-const BRAND = { mark: <CinemaMark size={46} />, name: <>The Living<br />Cinema</>, enter: "Entrer dans la salle", found: "Ouvrir votre cinéma" };
+const Splash = ({ text = "La lumière baisse…" }) => <div className="splash"><Mark size={56} /><p className="aside">{text}</p></div>;
+const BRAND = { mark: <Mark size={46} />, name: <>The Living<br />Cinema</>, enter: "Entrer dans la salle", found: "Ouvrir votre cinéma" };
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -84,7 +84,7 @@ function CinemaApp({ uid, email }: { uid: string; email: string }) {
 
   if (!value) return <Splash />;
   if (!value.status.hydrated && !value.titles.length) return value.status.state === "error"
-    ? <div className="splash" role="alert"><CinemaMark size={56} /><h1>La salle est encore fermée</h1><p>{value.status.message}</p></div>
+    ? <div className="splash" role="alert"><Mark size={56} /><h1>La salle est encore fermée</h1><p>{value.status.message}</p></div>
     : <Splash text={navigator.onLine ? "Votre collection arrive sur cet appareil…" : "Première ouverture : une connexion est nécessaire."} />;
   const views: Record<string, () => React.ReactNode> = {
     accueil: () => <Home />, collection: () => <Collection key={route.path} />, titre: () => <TitleView key={route.id} id={route.id} />, watchlists: () => <Watchlists />, liste: () => <Watchlists listId={route.id} />,

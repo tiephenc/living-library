@@ -15,8 +15,8 @@ import { addFound } from "./AddTitle";
 
 const MEDIA: Medium[] = ["film", "series"], OTHERS: Source[] = ["books", "music"];
 export function useTitleIdeas(few = false) {
-  const { uid, titles, viewings, prefs, toast } = useCinema();
-  const likes = useMemo(() => likedTitles(titles, lastWatched(viewings)), [titles, viewings]), have = useMemo(() => ownedTitles(titles), [titles]);
+  const { uid, titles, trash, viewings, prefs, toast } = useCinema();
+  const likes = useMemo(() => likedTitles(titles, lastWatched(viewings)), [titles, viewings]), have = useMemo(() => ownedTitles([...titles, ...trash]), [titles, trash]);
   const d = useDiscovery<Found>({ uid, media: MEDIA, likes, others: OTHERS, extra: tmdbKey(prefs.tmdbKey) ? "tmdb" : "", have, few, describe: aboutTitle, load: (o) => discoverTitles({ ...o, own: prefs.tmdbKey }) });
   const open = (id: string) => ({ label: "Ouvrir", run: () => go(`titre/${id}`) });
   const g: Gestures<Found> = {

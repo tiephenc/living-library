@@ -10,7 +10,7 @@ import { normalize } from "../../../src/domain/text";
 type Json = Record<string, any>;
 type Known = Pick<Title, "tmdbId" | "imdbId" | "tvdbId" | "tvmazeId">;
 export type Found = Pick<Title, "kind" | "title"> & Partial<Pick<Title, "originalTitle" | "year" | "people" | "cast" | "genres" | "runtime" | "country" | "overview" | "poster" | "backdrop" | "seasons" | "lastAired" | "nextAir"> & Known> & { source: string };
-export interface EpisodeInfo { e: number; name: string; date: string | null }
+export interface EpisodeInfo { e: number; name: string; date: string | null; overview?: string | null; still?: string | null; runtime?: number | null }
 
 /** Clé du site, facultative ; celle saisie dans Réglages passe avant. */
 const SITE_KEY: string | null = import.meta.env.VITE_TMDB_KEY || null;
@@ -41,7 +41,7 @@ const country = (code?: string | null) => { try { return code ? new Intl.Display
 
 // ───────────── TMDB ─────────────
 
-function tmdb(path: string, key: string, params: Record<string, string> = {}, signal?: AbortSignal) {
+export function tmdb(path: string, key: string, params: Record<string, string> = {}, signal?: AbortSignal) {
   // Deux formes de clé : « API Key » (dans l'adresse) ou « Read Access Token » (dans l'en-tête).
   const token = key.startsWith("eyJ"), q = new URLSearchParams({ language: "fr-FR", ...params, ...(token ? {} : { api_key: key }) });
   return get(`https://api.themoviedb.org/3/${path}?${q}`, token ? { Authorization: `Bearer ${key}` } : {}, signal);
@@ -102,7 +102,7 @@ export function fromWikidata(e: Json, names: Record<string, Json>): Found {
     poster: file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=500` : null, source: "Wikidata",
   };
 }
-async function searchWikidata(text: string, signal?: AbortSignal): Promise<Found[]> {
+export async function searchWikidata(text: string, signal?: AbortSignal): Promise<Found[]> {
   // P4947 = identifiant TMDB d'un film : écarte les livres, les personnes et les lieux du même nom.
   const hits = await get(`${WD}action=query&list=search&srlimit=12&srsearch=${encodeURIComponent(text.startsWith("haswbstatement:") ? text : `${text} haswbstatement:P4947`)}`, {}, signal);
   const ids: string[] = (hits.query?.search ?? []).map((h: Json) => h.title);
@@ -179,8 +179,8 @@ export async function season(t: Title, n: number, own: string | null): Promise<E
   const db = local(), slot = `saison:${t.id}:${n}`, key = tmdbKey(own);
   try {
     let eps: EpisodeInfo[] = [];
-    if (key && t.tmdbId) eps = ((await tmdb(`tv/${t.tmdbId}/season/${n}`, key)).episodes ?? []).map((e: Json) => ({ e: e.episode_number, name: e.name ?? "", date: e.air_date || null }));
-    else if (t.tvmazeId) eps = ((await get(`https://api.tvmaze.com/shows/${t.tvmazeId}?embed[]=episodes&embed[]=cast`))._embedded?.episodes ?? []).filter((e: Json) => e.season === n && e.number > 0).map((e: Json) => ({ e: e.number, name: e.name ?? "", date: e.airdate || null }));
+    if (key && t.tmdbId) eps = ((await tmdb(`tv/${t.tmdbId}/season/${n}`, key)).episodes ?? []).map((e: Json) => ({ e: e.episode_number, name: e.name ?? "", date: e.air_date || null, overview: e.overview || null, still: image(e.still_path, "w780"), runtime: positive(e.runtime) }));
+    else if (t.tvmazeId) eps = ((await get(`https://api.tvmaze.com/shows/${t.tvmazeId}?embed[]=episodes&embed[]=cast`))._embedded?.episodes ?? []).filter((e: Json) => e.season === n && e.number > 0).map((e: Json) => ({ e: e.number, name: e.name ?? "", date: e.airdate || null, overview: plain(e.summary), still: e.image?.original ?? null, runtime: positive(e.runtime) }));
     if (eps.length) { await db.meta.put({ key: slot, value: eps }); return eps; }
   } catch { /* hors connexion ou panne : la copie de l'appareil suffit */ }
   return ((await db.meta.get(slot))?.value as EpisodeInfo[] | undefined) ?? [];
@@ -200,4 +200,56 @@ export async function similar(t: Title, own: string | null): Promise<Found[]> {
   const key = tmdbKey(own);
   if (!key || !t.tmdbId) return [];
   return ((await tmdb(`${path(t.kind)}/${t.tmdbId}/recommendations`, key)).results ?? []).slice(0, 12).map((r: Json) => fromTmdb(r, t.kind));
+}
+
+// ───────────── Générique et personnes ─────────────
+
+export interface Credit { id: number | null; name: string; role: string | null; photo: string | null }
+export interface Extras { tagline: string | null; vote: { mean: number; count: number } | null; trailer: string | null; crew: Credit[]; cast: Credit[] }
+const JOBS: Record<string, string> = { Director: "Réalisation", Screenplay: "Scénario", Writer: "Scénario", "Original Music Composer": "Musique", "Director of Photography": "Image", Editor: "Montage" };
+
+/** Ce qu'on lit au générique, sans l'enregistrer : distribution, équipe, accroche, note du public, bande-annonce. */
+export async function extras(t: Title, own: string | null): Promise<Extras | null> {
+  const key = tmdbKey(own);
+  if (key && t.tmdbId) {
+    const j = await tmdb(`${path(t.kind)}/${t.tmdbId}`, key, { append_to_response: "credits,videos", include_video_language: "fr,en" });
+    const credit = (c: Json, role: string | null): Credit => ({ id: c.id ?? null, name: c.name, role, photo: image(c.profile_path, "w185") });
+    const crew = new Map<string, Credit>();
+    const team: Json[] = [...(j.created_by ?? []).map((c: Json) => ({ ...c, job: "Creator" })), ...(j.credits?.crew ?? [])];
+    for (const c of team) { const role = c.job === "Creator" ? "Création" : JOBS[c.job]; if (!role) continue; const had = crew.get(c.name); if (!had) crew.set(c.name, credit(c, role)); else if (!had.role!.includes(role)) had.role += `, ${role.toLowerCase()}`; }
+    const rank = (c: Credit) => (/Réalisation|Création/.test(c.role!) ? 0 : /Scénario/.test(c.role!) ? 1 : 2);
+    const videos: Json[] = (j.videos?.results ?? []).filter((v: Json) => v.site === "YouTube" && /^[\w-]+$/.test(v.key)), trailer = videos.find((v) => v.type === "Trailer" && v.iso_639_1 === "fr") ?? videos.find((v) => v.type === "Trailer");
+    return {
+      tagline: j.tagline || null, vote: j.vote_count > 0 ? { mean: j.vote_average / 2, count: j.vote_count } : null, trailer: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+      crew: [...crew.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 8), cast: (j.credits?.cast ?? []).slice(0, 18).map((c: Json) => credit(c, c.character || null)),
+    };
+  }
+  if (t.tvmazeId) {
+    const j = await get(`https://api.tvmaze.com/shows/${t.tvmazeId}?embed[]=episodes&embed[]=cast`);
+    return { tagline: null, vote: null, trailer: null, crew: [], cast: (j._embedded?.cast ?? []).slice(0, 18).map((c: Json) => ({ id: null, name: c.person.name, role: c.character?.name ?? null, photo: c.person.image?.medium ?? null })) };
+  }
+  return null;
+}
+
+export type Work = Found & { date: string | null; role: string | null };
+export interface Person { name: string; photo: string | null; bio: string | null; life: string | null; directed: Work[]; written: Work[]; played: Work[] }
+/** Une personne par son numéro TMDB, ou par son nom quand il vient d'une fiche. */
+export async function person(ref: string, own: string | null): Promise<Person | null> {
+  const key = tmdbKey(own);
+  if (!key) return null;
+  let id = /^\d+$/.test(ref) ? Number(ref) : null;
+  if (!id) { const hits: Json[] = (await tmdb("search/person", key, { query: ref })).results ?? []; id = (hits.find((h) => normalize(h.name) === normalize(ref)) ?? hits[0])?.id ?? null; }
+  if (!id) return null;
+  const j = await tmdb(`person/${id}`, key, { append_to_response: "combined_credits" });
+  const work = (c: Json, role: string | null): Work => ({ ...fromTmdb(c, c.media_type === "tv" ? "series" : "film"), date: c.release_date || c.first_air_date || null, role });
+  const tidy = (xs: Work[]) => [...new Map(xs.map((w) => [`${w.kind}${w.tmdbId}`, w])).values()].sort((a, b) => (b.date ?? "9999").localeCompare(a.date ?? "9999"));
+  const crew: Json[] = j.combined_credits?.crew ?? [], cast: Json[] = j.combined_credits?.cast ?? [];
+  const born = yearOf(j.birthday), died = yearOf(j.deathday);
+  return {
+    name: j.name, photo: image(j.profile_path, "w342"), bio: j.biography || null, life: [born && (died ? `${born} à ${died}` : `Naissance en ${born}`), j.place_of_birth].filter(Boolean).join(", ") || null,
+    directed: tidy(crew.filter((c) => c.job === "Director" && c.media_type === "movie" || c.job === "Creator").map((c) => work(c, null))),
+    written: tidy(crew.filter((c) => /^(Writer|Screenplay|Novel|Story)$/.test(c.job)).map((c) => work(c, null))),
+    // Les plateaux d'interview et les journaux télévisés ne sont pas des rôles.
+    played: tidy(cast.filter((c) => !(c.genre_ids ?? []).some((g: number) => g === 10767 || g === 10763) && !/^(self|lui[- ]même|elle[- ]même|himself|herself)\b/i.test(c.character ?? "")).map((c) => work(c, c.character || null))),
+  };
 }

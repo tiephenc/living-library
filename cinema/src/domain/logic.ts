@@ -127,3 +127,32 @@ export function computeStats(c: Cinema, year?: number) {
     best: [...rated].sort((a, b) => b.rating! - a.rating! || Number(b.favorite) - Number(a.favorite)),
   };
 }
+
+// ───────────── Suivi et profil ─────────────
+
+/** Date du dernier épisode coché avec une date. */
+export const lastSeen = (t: Pick<Title, "seen">) => t.seen.reduce<string | null>((max, x) => { const d = parseSeen(x).date; return d && (!max || d > max) ? d : max; }, null);
+
+export interface Release { t: Title; date: string; episodes: (Episode & { name: string | null })[] }
+/** Diffusions à venir d'une série, une entrée par jour. `list` : la saison du prochain épisode, si le catalogue l'a donnée. */
+export function upcoming(t: Title, list: { e: number; name: string; date: string | null }[], today = isoDate()): Release[] {
+  const n = t.nextAir, days = new Map<string, Release>();
+  if (!n) return [];
+  const eps = [...(n.date ? [{ s: n.s, e: n.e, name: n.name, date: n.date }] : []), ...list.filter((x) => x.e !== n.e || !n.date).map((x) => ({ s: n.s, e: x.e, name: x.name || null, date: x.date }))];
+  for (const { date, ...e } of eps) if (date && date >= today) { const r = days.get(date) ?? { t, date, episodes: [] }; r.episodes.push(e); days.set(date, r); }
+  for (const r of days.values()) r.episodes.sort((a, b) => a.e - b.e);
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Cases d'un mois, lundi en premier ; `null` hors du mois. */
+export function monthCells(month: string): (string | null)[] {
+  const [y, m] = month.split("-").map(Number) as [number, number], lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, days = new Date(y, m, 0).getDate();
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${pad(i + 1)}`)];
+}
+export const shiftMonth = (month: string, by: number) => { const [y, m] = month.split("-").map(Number) as [number, number]; return isoDate(new Date(y, m - 1 + by, 1)).slice(0, 7); };
+
+/** Part d'une liste ou d'une filmographie déjà vue. */
+export const share = (seen: number, total: number) => (total ? Math.round((seen / total) * 100) : 0);
+export const spent = (minutes: number) => { const h = Math.round(minutes / 60), d = Math.floor(h / 24); return d ? `${d} ${d > 1 ? "jours" : "jour"}${h % 24 ? ` et ${h % 24} h` : ""}` : `${h} h`; };
+/** Où en est un titre pour une filmographie : vu, ou une série commencée. */
+export const isSeen = (t: Title) => t.status === "watched" || (t.kind === "series" && t.seen.length > 0);

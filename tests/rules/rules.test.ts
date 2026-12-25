@@ -132,6 +132,12 @@ describe("The Living Cinema", () => {
     await assertSucceeds(setDoc(doc(db, "users/alice/screenTitles/x"), full.screenTitles));
     await tight.cleanup();
   });
+  it("accepte la note d’un épisode, et un visionnage antérieur à ce champ", async () => {
+    const { episode: _e, ...before } = full.viewings;
+    await assertSucceeds(setDoc(mine("viewings/avant"), before));
+    await assertSucceeds(setDoc(mine("viewings/ep"), { ...full.viewings, season: 1, episode: 3, review: "La grotte." }));
+    await assertFails(setDoc(mine("viewings/faux"), { ...full.viewings, season: 1, episode: "trois" }));
+  });
   it("accepte les préférences sous le seul nom « main »", async () => {
     const p = { displayName: null, theme: "night", motion: "auto", sort: "added", dir: "desc", yearlyGoal: 50, tmdbKey: "abc", letterboxdUser: "T1EPHEN", ...meta() };
     await assertSucceeds(setDoc(mine("screenPreferences/main"), p));

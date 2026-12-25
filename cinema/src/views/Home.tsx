@@ -4,11 +4,12 @@ import { formatDate, isoDate, plural } from "../../../src/domain/text";
 import { Plant } from "../../../src/ui/flora";
 import { Icon } from "../../../src/ui/icons";
 import { Button, Empty, Stars, useDesktop } from "../../../src/ui/kit";
-import { markSeen, savePrefs } from "../data/actions";
+import { savePrefs } from "../data/actions";
 import { libraryName } from "../data/library";
 import { candidates, computeStats, draw, duration, episodeLabel, peopleLabel, progress } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster, Tile } from "../ui/poster";
+import { EpisodeRow } from "./EpisodeRow";
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Dernière séance" : h < 12 ? "Bonjour" : h < 18 ? "Bon après‑midi" : "Bonsoir"; };
 
@@ -49,7 +50,7 @@ function OpenAir({ title: t, note, name, onNext }: { title: Title | null; note: 
 const Row = ({ title, href, more, titles }: { title: string; href: string; more: string; titles: Title[] }) => <section className="shelf-row"><header><h2>{title}</h2><a href={href}>{more}</a></header><div className="strip">{titles.map((t) => <Tile key={t.id} title={t} />)}</div></section>;
 
 export default function Home() {
-  const c = useCinema(), { titles, viewings, byId, prefs, openAdd, toast, uid } = c;
+  const c = useCinema(), { titles, viewings, byId, prefs, openAdd, uid } = c;
   const [seed, setSeed] = useState(() => Number(isoDate().replace(/-/g, "")));
   const year = new Date().getFullYear(), today = isoDate();
   // Le prénom choisi dans The Living Library est repris, s'il est connu de cet appareil.
@@ -60,7 +61,7 @@ export default function Home() {
       going: by((t) => t.updatedAt).filter((t) => t.kind === "series" && t.status === "watching").map((t) => ({ t, p: progress(t, today) })).filter((x) => x.p.next).slice(0, 8),
       soon: titles.filter((t) => t.nextAir?.date && t.nextAir.date >= today && t.status !== "abandoned").sort((a, b) => a.nextAir!.date!.localeCompare(b.nextAir!.date!)).slice(0, 5),
       wish: by((t) => t.createdAt).filter((t) => t.status === "watchlist").slice(0, 14), loved: by((t) => t.rating ?? 0).filter((t) => t.favorite).slice(0, 14), books: titles.filter((t) => t.book).slice(0, 14),
-      recent: [...viewings].filter((v) => v.date).sort((a, b) => b.date!.localeCompare(a.date!) || b.createdAt - a.createdAt).slice(0, 5), stats: computeStats(c, year),
+      recent: [...viewings].filter((v) => v.date && !v.episode).sort((a, b) => b.date!.localeCompare(a.date!) || b.createdAt - a.createdAt).slice(0, 5), stats: computeStats(c, year),
     };
   }, [titles, viewings, year, today]);
   const pool = useMemo(() => candidates(c, {}), [titles]), tonight = draw(pool, seed) ?? d.going[0]?.t ?? null, s = d.stats;
@@ -69,9 +70,8 @@ export default function Home() {
       <OpenAir title={tonight} name={prefs.displayName} note={pool.length ? `${plural(pool.length, "titre")} dans la watchlist. Et si c’était celui-ci ?` : titles.length ? "Votre watchlist est vide." : "Votre cinéma ouvre ce soir."} onNext={pool.length > 1 ? () => setSeed((n) => n + 1) : undefined} />
       {!titles.length && <Empty plant="palm" title="La première séance vous attend"><p>Cherchez un film ou une série, ou reprenez tout ce que vous avez déjà noté ailleurs.</p><div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un titre</Button><a className="btn btn-plain" href="#/echanges">Importer de Letterboxd ou Bingers</a></div></Empty>}
       {d.going.length > 0 && (
-        <section><header className="section-head"><h2>Reprendre</h2><a href="#/series">Suivi des séries</a></header>
-          <ul className="resume">{d.going.map(({ t, p }) => <li key={t.id}><a href={`#/titre/${t.id}`}><Poster of={t} /><span><strong>{t.title}</strong><small>{episodeLabel(p.next!)}{p.left > 1 && `, ${p.left} à voir`}</small><progress max={p.aired} value={p.seen} aria-label={`Progression de ${t.title}`} /></span></a>
-            <Button icon="check" aria-label={`Marquer ${episodeLabel(p.next!)} de ${t.title} comme vu`} onClick={async () => { await markSeen(t, [[p.next!.s, p.next!.e]], true); toast(`${t.title} : ${episodeLabel(p.next!)} vu`, { label: "Annuler", run: () => void markSeen(t, [[p.next!.s, p.next!.e]], false) }); }}>Vu</Button></li>)}</ul></section>
+        <section><header className="section-head"><h2>Reprendre</h2><a href="#/series">Mes séries</a></header>
+          <ul className="up-nexts">{d.going.map(({ t }) => <EpisodeRow key={t.id} title={t} />)}</ul></section>
       )}
       {d.wish.length > 0 && <Row title="À voir" href="#/watchlists" more="Toute la watchlist" titles={d.wish} />}
       {(d.recent.length > 0 || s.viewings + s.episodes > 0) && (

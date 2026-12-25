@@ -11,12 +11,13 @@ import { Mark } from "../../../src/ui/mark";
 
 const NAV: { page: string; icon: IconName; label: string; short: string; also?: string[] }[] = [
   { page: "accueil", icon: "home", label: "Accueil", short: "Accueil" },
-  { page: "collection", icon: "film", label: "Films et séries", short: "Collection", also: ["titre"] },
+  { page: "collection", icon: "film", label: "Films et séries", short: "Collection", also: ["titre", "personne"] },
   { page: "watchlists", icon: "bookmark", label: "Watchlists", short: "À voir", also: ["liste"] },
-  { page: "series", icon: "calendar", label: "Suivi des séries", short: "Séries" },
+  { page: "series", icon: "calendar", label: "Mes séries", short: "Séries" },
   { page: "journal", icon: "journal", label: "Journal", short: "Journal" },
 ];
 const MORE: { page: string; icon: IconName; label: string }[] = [
+  { page: "profil", icon: "user", label: "Profil" },
   { page: "classements", icon: "ranking", label: "Classements" },
   { page: "carnet", icon: "notebook", label: "Carnet" },
   { page: "statistiques", icon: "chart", label: "Statistiques" },

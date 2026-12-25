@@ -110,8 +110,10 @@ service cloud.firestore {
         && x.seasons is list && x.seen is list && services(x.known);
     }
     function validViewing() {
-      return only(['titleId', 'date', 'rating', 'rewatch', 'review', 'spoiler', 'place', 'tags', 'season', 'known'])
-        && text('titleId', 40) && optText('date', 10) && optRating('rating') && d().rewatch is bool && optText('review', 200000) && d().spoiler is bool
+      // « episode » est facultatif : les visionnages antérieurs ne l'ont pas.
+      return d().keys().hasOnly(['titleId', 'date', 'rating', 'rewatch', 'review', 'spoiler', 'place', 'tags', 'season', 'episode', 'known'].concat(meta()))
+        && d().keys().hasAll(['titleId', 'date', 'rating', 'rewatch', 'review', 'spoiler', 'place', 'tags', 'season', 'known'])
+        && (!('episode' in d()) || optNum('episode', 0, 5000)) && text('titleId', 40) && optText('date', 10) && optRating('rating') && d().rewatch is bool && optText('review', 200000) && d().spoiler is bool
         && optText('place', 200) && strings('tags', 60) && optNum('season', 0, 1000) && services(d().known);
     }
     function validScreenList() {
@@ -123,7 +125,7 @@ service cloud.firestore {
         && text('titleId', 40) && d().kind in ['note', 'quote'] && text('text', 200000) && optText('time', 40) && text('date', 10) && strings('tags', 60);
     }
     function validScreenPreferences() {
-      return d().keys().hasOnly(['displayName', 'theme', 'motion', 'sort', 'dir', 'yearlyGoal', 'tmdbKey', 'letterboxdUser'].concat(meta()));
+      return d().keys().hasOnly(['displayName', 'theme', 'motion', 'sort', 'dir', 'yearlyGoal', 'tmdbKey', 'letterboxdUser', 'topFilms'].concat(meta()));
     }
 
     match /users/{uid} {

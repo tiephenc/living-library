@@ -3,8 +3,9 @@ import type { ScreenPreferences, Title } from "../../src/domain/screen";
 import type { Conflict } from "../../src/domain/types";
 import type { SyncEngine, SyncStatus } from "../../src/data/sync";
 import { useTable, type Toast } from "../../src/ui/store";
-import { buildIndex, type Cinema } from "./domain/logic";
+import { buildIndex, type Cinema, type Episode } from "./domain/logic";
 import { DEFAULT_PREFS } from "./data/actions";
+import type { Found } from "./data/catalog";
 
 export interface CinemaState extends Cinema {
   uid: string; email: string; engine: SyncEngine; status: SyncStatus;
@@ -12,6 +13,12 @@ export interface CinemaState extends Cinema {
   toast: (message: string, action?: Toast["action"]) => void;
   confirm: (message: string, label?: string) => Promise<boolean>;
   openAdd: (o?: AddOptions) => void;
+  /** Panneau d'actions d'un titre de la collection. */
+  quick: (id: string) => void;
+  /** Fiche d'un épisode. Tenue par l'application : cocher l'épisode déplace la ligne qui l'a ouverte. */
+  openEpisode: (t: Title, at: Episode) => void;
+  /** Aperçu d'un titre du catalogue. */
+  preview: (f: Found) => void;
 }
 /** Ajout ouvert depuis un livre : la fiche créée lui est reliée. */
 export interface AddOptions { text?: string; book?: Title["book"]; listId?: string }

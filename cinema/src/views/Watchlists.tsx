@@ -7,7 +7,7 @@ import { Icon } from "../../../src/ui/icons";
 import { Button, Chip, Empty, Field, IconButton, PageHead, Segmented, Sheet, Stars, useFlip } from "../../../src/ui/kit";
 import { go } from "../../../src/ui/router";
 import { createList, toggleInList } from "../data/actions";
-import { candidates, draw, duration, KIND, peopleLabel } from "../domain/logic";
+import { candidates, draw, duration, KIND, peopleLabel, share } from "../domain/logic";
 import { useCinema } from "../store";
 import { Poster, Tile } from "../ui/poster";
 
@@ -25,7 +25,7 @@ export default function Watchlists({ listId }: { listId?: string }) {
         <header className="section-head"><h2>Mes listes</h2></header>
         <div className="list-cards">
           {lists.map((l) => { const all = l.titleIds.map((id) => byId.get(id)).filter((t): t is Title => !!t), seen = all.filter((t) => t.status === "watched").length; return (
-            <a key={l.id} href={`#/liste/${l.id}`} className="list-card"><span className="fan">{all.slice(0, 4).map((t) => <Poster key={t.id} of={t} />)}</span><strong>{l.name}</strong><small>{plural(all.length, "titre")}{l.watchlist && seen > 0 && `, ${plural(seen, "vu")}`}</small></a>
+            <a key={l.id} href={`#/liste/${l.id}`} className="list-card"><span className="fan">{all.slice(0, 4).map((t) => <Poster key={t.id} of={t} />)}</span><strong>{l.name}</strong><small>{plural(all.length, "titre")}{seen > 0 && `, ${share(seen, all.length)} % vus`}</small>{seen > 0 && <progress max={all.length} value={seen} aria-label={`${share(seen, all.length)} % de ${l.name} vus`} />}</a>
           ); })}
           <button type="button" className="plate plate-new" onClick={() => setCreating(true)}><Icon name="plus" />Nouvelle liste</button>
         </div>
@@ -72,7 +72,7 @@ function ListPage({ list }: { list: ScreenList }) {
   return (
     <div className="list-page">
       <header className="list-hero">{all[0] && <Poster of={all[0]} />}
-        <div><a href="#/watchlists" className="aside">{list.watchlist ? "Watchlist" : "Liste"}</a><h1>{list.name}</h1>{list.description && <p>{list.description}</p>}<p className="facts">{plural(all.length, "titre")}{list.watchlist && all.length > 0 && `, ${left ? `${left} à voir` : "tout est vu"}`}</p>
+        <div><a href="#/watchlists" className="aside">{list.watchlist ? "Watchlist" : "Liste"}</a><h1>{list.name}</h1>{list.description && <p>{list.description}</p>}<p className="facts">{plural(all.length, "titre")}{list.watchlist && all.length > 0 && `, ${left ? `${left} à voir` : "tout est vu"}`}</p>{all.length > left && <p className="list-seen"><progress max={all.length} value={all.length - left} aria-label="Part de la liste déjà vue" />{share(all.length - left, all.length)} %</p>}
           <div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd({ listId: list.id })}>Ajouter</Button>{left > 1 && <Button icon="dice" onClick={() => setTonight(true)}>Ce soir</Button>}<IconButton icon="edit" label="Modifier la liste" onClick={() => setEditing(true)} />
             <IconButton icon="pin" filled={list.visibility === "home"} aria-pressed={list.visibility === "home"} label={list.visibility === "home" ? "Retirer du menu" : "Épingler au menu"} onClick={() => void change("screenLists", list.id, { visibility: list.visibility === "home" ? "normal" : "home" })} />
             <IconButton icon="trash" label="Supprimer la liste" onClick={() => { void remove("screenLists", list.id); go("watchlists"); toast("Liste supprimée", { label: "Annuler", run: () => void restore("screenLists", list) }); }} /></div></div>

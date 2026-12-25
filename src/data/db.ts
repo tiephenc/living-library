@@ -40,7 +40,7 @@ export interface CoverOp {
 export interface Space {
   prefix: string;
   names: EntityName[];
-  conflicts: "conflicts" | "screenConflicts";
+  conflicts: "conflicts" | "screenConflicts" | "musicConflicts";
   stores: Record<string, string>;
 }
 export const LIBRARY: Space = {

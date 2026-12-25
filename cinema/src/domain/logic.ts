@@ -1,5 +1,5 @@
 /** Règles pures : progression des séries, tris, statistiques, tirage du soir. */
-import type { Kind, ScreenList, ScreenNote, ScreenSort, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
+import type { Disc, Kind, ScreenList, ScreenNote, ScreenSort, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
 import type { Direction } from "../../../src/domain/types";
 import { tally } from "../../../src/domain/stats";
 import { hash, isoDate, normalize } from "../../../src/domain/text";
@@ -8,6 +8,7 @@ export interface Cinema { titles: Title[]; viewings: Viewing[]; lists: ScreenLis
 
 export const STATUS: Record<WatchStatus, string> = { watchlist: "À voir", watching: "En cours", watched: "Vu", paused: "En pause", abandoned: "Abandonné" };
 export const KIND: Record<Kind, string> = { film: "Film", series: "Série" };
+export const DISC: Record<Disc, string> = { dvd: "DVD", bluray: "Blu-ray", uhd: "4K" };
 export const SORTS: Record<ScreenSort, string> = { added: "Date d’ajout", title: "Titre", rating: "Note", year: "Année", runtime: "Durée", watched: "Dernier visionnage" };
 
 export const duration = (min: number | null) => (!min ? "" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
@@ -55,7 +56,7 @@ export function statusFromSeen(t: Title): WatchStatus {
 
 // ───────────── Tris et filtres ─────────────
 
-export interface Filters { query?: string; kind?: Kind; status?: WatchStatus; genre?: string; decade?: number; minRating?: number; favorite?: boolean; tag?: string }
+export interface Filters { query?: string; kind?: Kind; status?: WatchStatus; genre?: string; decade?: number; minRating?: number; favorite?: boolean; tag?: string; disc?: boolean }
 
 export function lastWatched(viewings: Viewing[]): Map<string, string> {
   const m = new Map<string, string>();
@@ -67,14 +68,14 @@ export function buildIndex(c: Cinema): Map<string, string> {
   const push = (id: string, ...xs: (string | null)[]) => extra.set(id, [...(extra.get(id) ?? []), ...xs.filter((x): x is string => !!x)]);
   for (const v of c.viewings) push(v.titleId, v.review, v.place, v.tags.join(" "));
   for (const n of c.notes) push(n.titleId, n.text, n.tags.join(" "));
-  return new Map(c.titles.map((t) => [t.id, normalize([t.title, t.originalTitle, t.people.join(" "), t.cast.join(" "), t.genres.join(" "), t.country, t.year, t.tags.join(" "), KIND[t.kind], STATUS[t.status], t.book?.title, t.overview, ...(extra.get(t.id) ?? [])].filter(Boolean).join(" "))]));
+  return new Map(c.titles.map((t) => [t.id, normalize([t.title, t.originalTitle, t.people.join(" "), t.cast.join(" "), t.genres.join(" "), t.country, t.year, t.tags.join(" "), KIND[t.kind], STATUS[t.status], t.disc && DISC[t.disc], t.book?.title, t.overview, ...(extra.get(t.id) ?? [])].filter(Boolean).join(" "))]));
 }
 export function filterTitles(titles: Title[], f: Filters, index: Map<string, string>): Title[] {
   const words = normalize(f.query ?? "").split(/\s+/).filter(Boolean);
   return titles.filter((t) => {
     const text = index.get(t.id) ?? "";
     return words.every((w) => text.includes(w)) && (!f.kind || t.kind === f.kind) && (!f.status || t.status === f.status) && (!f.genre || t.genres.includes(f.genre))
-      && (!f.decade || (t.year !== null && Math.floor(t.year / 10) * 10 === f.decade)) && (!f.minRating || (t.rating ?? 0) >= f.minRating) && (!f.favorite || t.favorite) && (!f.tag || t.tags.includes(f.tag));
+      && (!f.decade || (t.year !== null && Math.floor(t.year / 10) * 10 === f.decade)) && (!f.minRating || (t.rating ?? 0) >= f.minRating) && (!f.favorite || t.favorite) && (!f.tag || t.tags.includes(f.tag)) && (!f.disc || !!t.disc);
   });
 }
 /** Les valeurs manquantes vont à la fin, quel que soit le sens. */
@@ -156,3 +157,18 @@ export const share = (seen: number, total: number) => (total ? Math.round((seen 
 export const spent = (minutes: number) => { const h = Math.round(minutes / 60), d = Math.floor(h / 24); return d ? `${d} ${d > 1 ? "jours" : "jour"}${h % 24 ? ` et ${h % 24} h` : ""}` : `${h} h`; };
 /** Où en est un titre pour une filmographie : vu, ou une série commencée. */
 export const isSeen = (t: Title) => t.status === "watched" || (t.kind === "series" && t.seen.length > 0);
+
+// ───────────── Étagère à disques ─────────────
+
+export interface Boxed { t: Title; width: number; face: boolean }
+/** Range les boîtiers par planches. Une série tient plus de place qu'un film ; un coup de cœur se montre de face. */
+export function packDiscs(titles: Title[], width: number, height: number, gap = 2): Boxed[][] {
+  const rows: Boxed[][] = [];
+  let left = 0;
+  for (const t of titles) {
+    const face = t.favorite, w = Math.round(face ? height * 0.7 + 12 : height * (t.kind === "series" ? 0.15 + Math.min(6, t.seasons.length) * 0.012 : 0.13));
+    if (!rows.length || w > left) { rows.push([]); left = width; }
+    rows.at(-1)!.push({ t, width: w, face }); left -= w + gap;
+  }
+  return rows;
+}

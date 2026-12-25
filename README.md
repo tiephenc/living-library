@@ -143,6 +143,7 @@ Adresse : <https://tiephenc.github.io/living-library/cinema/>. Même compte et m
 
 - **Séries** : « À regarder » (à suivre, délaissées depuis un mois, pas commencées), « À venir » (calendrier des diffusions), et une fiche par épisode avec image, résumé, note et critique.
 - **Films** : les trois points d'une affiche, ou un appui long, ouvrent les actions rapides : vu, j'aime, à voir, étoiles, consigner, listes.
+- **Étagère à DVD** : dans la collection, l'icône d'étagère remplace les affiches par des boîtiers. « Ranger » indique les DVD, Blu-ray et 4K que vous possédez.
 - **Profil** : quatre films, chiffres, répartition des notes, temps passé. **Journal** : liste, calendrier d'affiches, critiques.
 - **Cinéastes et interprètes** : filmographie avec la part déjà vue. Elle demande la clé TMDB, comme la distribution des films, la note du public et la bande-annonce (un lien vers YouTube).
 
@@ -168,6 +169,8 @@ Sous `users/{uid}/` : `screenTitles`, `viewings`, `screenLists`, `screenNotes`, 
 La note ou la critique d'un épisode est un `viewing` avec `season` et `episode`. Elle reste ici : ni l'export Letterboxd ni l'archive pour Bingers ne la contiennent.
 
 Le logo des applications vient d'un seul tracé, [`src/ui/emblem.mjs`](src/ui/emblem.mjs). Après l'avoir modifié : `node scripts/icons.mjs`.
+
+Un champ ajouté après coup à une fiche va dans `optional` (`cinema/src/data/space.ts`) : vide, il n'est pas envoyé, et des règles pas encore republiées n'ont rien à refuser.
 
 Firestore arrête une règle après 1 000 opérations par écriture. Un test vérifie qu'il reste de la marge : relancez `npm run test:rules` après tout ajout de champ.
 

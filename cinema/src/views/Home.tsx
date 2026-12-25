@@ -20,10 +20,10 @@ function OpenAir({ title: t, note, name, onNext }: { title: Title | null; note: 
     <section className="openair" aria-label="Ce soir">
       <svg className="window-jungle" viewBox={desktop ? "0 0 1200 460" : "0 0 430 600"} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         {desktop ? <>
-          <circle cx="118" cy="330" r="46" fill="var(--c-moon)" /><path d="M0 380Q240 300 500 360T1200 330V460H0Z" fill="var(--j-4)" />
+          <path d="M0 380Q240 300 500 360T1200 330V460H0Z" fill="var(--j-4)" />
           <g className="sway-slow"><Plant name="palm" x={250} y={480} rotate={-10} scale={1.200} fill="var(--j-3)" /><Plant name="palm" x={560} y={490} rotate={6} scale={1.500} fill="var(--j-3)" /></g>
           <Plant name="banana" x={20} y={500} rotate={14} scale={1.200} fill="var(--j-2)" /><Plant name="fern" x={400} y={490} rotate={-16} scale={0.900} fill="var(--j-1)" />
-        </> : <><circle cx="352" cy="150" r="34" fill="var(--c-moon)" /><path d="M0 470Q120 400 240 440T430 420V600H0Z" fill="var(--j-4)" /><g className="sway-slow"><Plant name="palm" x={40} y={560} rotate={-12} scale={1.800} fill="var(--j-3)" /><Plant name="palm" x={400} y={560} rotate={10} scale={1.900} flip fill="var(--j-3)" /></g></>}
+        </> : <><path d="M0 470Q120 400 240 440T430 420V600H0Z" fill="var(--j-4)" /><g className="sway-slow"><Plant name="palm" x={40} y={560} rotate={-12} scale={1.800} fill="var(--j-3)" /><Plant name="palm" x={400} y={590} rotate={14} scale={1.300} flip fill="var(--j-3)" /></g></>}
       </svg>
       <div className="openair-text">
         <p className="aside">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -31,6 +31,7 @@ function OpenAir({ title: t, note, name, onNext }: { title: Title | null; note: 
         <p>{note}</p>
       </div>
       <div className="canvas">
+        <span className="moon" aria-hidden="true" />
         {t ? <>
           <a href={`#/titre/${t.id}`} className="canvas-cloth" aria-label={`Ouvrir ${t.title}`}>
             {t.backdrop ? <img src={t.backdrop} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} /> : null}
@@ -64,10 +65,14 @@ export default function Home() {
       recent: [...viewings].filter((v) => v.date && !v.episode).sort((a, b) => b.date!.localeCompare(a.date!) || b.createdAt - a.createdAt).slice(0, 5), stats: computeStats(c, year),
     };
   }, [titles, viewings, year, today]);
-  const pool = useMemo(() => candidates(c, {}), [titles]), tonight = draw(pool, seed) ?? d.going[0]?.t ?? null, s = d.stats;
+  const pool = useMemo(() => candidates(c, {}), [titles]), s = d.stats;
+  // Watchlist vide : l'écran propose une série en cours, sinon un film aimé à revoir, plutôt que de rester blanc.
+  const again = useMemo(() => { const seen = titles.filter((t) => t.kind === "film" && t.status === "watched"), best = seen.filter((t) => t.favorite || (t.rating ?? 0) >= 4); return best.length ? best : seen; }, [titles]);
+  const going = d.going[0]?.t, tonight = draw(pool, seed) ?? going ?? draw(again, seed);
+  const note = pool.length ? `${plural(pool.length, "titre")} dans la watchlist. Et si c’était celui-ci ?` : going ? "Votre watchlist est vide, mais cette série vous attend." : tonight ? "Votre watchlist est vide. Et si vous revoyiez celui-ci ?" : titles.length ? "Votre watchlist est vide." : "Votre cinéma ouvre ce soir.";
   return (
     <div className="home">
-      <OpenAir title={tonight} name={prefs.displayName} note={pool.length ? `${plural(pool.length, "titre")} dans la watchlist. Et si c’était celui-ci ?` : titles.length ? "Votre watchlist est vide." : "Votre cinéma ouvre ce soir."} onNext={pool.length > 1 ? () => setSeed((n) => n + 1) : undefined} />
+      <OpenAir title={tonight} name={prefs.displayName} note={note} onNext={(pool.length || (going ? 0 : again.length)) > 1 ? () => setSeed((n) => n + 1) : undefined} />
       {!titles.length && <Empty plant="palm" title="La première séance vous attend"><p>Cherchez un film ou une série, ou reprenez tout ce que vous avez déjà noté ailleurs.</p><div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un titre</Button><a className="btn btn-plain" href="#/echanges">Importer de Letterboxd ou Bingers</a></div></Empty>}
       {d.going.length > 0 && (
         <section><header className="section-head"><h2>Reprendre</h2><a href="#/series">Mes séries</a></header>

@@ -17,7 +17,7 @@ export const titleDefaults = (d: TitleInput): Data<Title> => ({
   tags: [], seasons: [], lastAired: null, nextAir: null, seen: [], book: null, known: [], refreshedAt: null, trashedAt: null, ...d,
 });
 export const viewingDefaults = (d: Partial<Data<Viewing>> & { titleId: string }): Data<Viewing> => ({
-  date: null, rating: null, rewatch: false, review: null, spoiler: false, place: null, tags: [], season: null, episode: null, known: [], ...d,
+  date: null, rating: null, rewatch: false, review: null, spoiler: false, place: null, tags: [], season: null, known: [], ...d,
 });
 
 export async function addTitle(d: TitleInput): Promise<string> {

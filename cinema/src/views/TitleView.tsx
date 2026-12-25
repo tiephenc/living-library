@@ -14,6 +14,7 @@ import { airedEpisodes, duration, episodeLabel, KIND, peopleLabel, progress, see
 import { useCinema } from "../store";
 import { Poster } from "../ui/poster";
 import { useSeason } from "./EpisodeSheet";
+import { DiscChips } from "./DiscShelf";
 import { FoundTile } from "./FoundTile";
 import { ViewingForm } from "./ViewingForm";
 
@@ -104,6 +105,7 @@ export default function TitleView({ id }: { id: string }) {
         <aside className="book-aside">
           {t.overview && desktop && <section><h2>Synopsis</h2><p className="description">{t.overview}</p></section>}
           {where && <section><h2>Où le voir</h2><dl className="facts-list">{where.offers.map((o) => <div key={o.label}><dt>{o.label}</dt><dd>{o.names.join(", ")}</dd></div>)}</dl><p className="hint">En France, d’après <a href={where.link} target="_blank" rel="noreferrer">JustWatch</a>.</p></section>}
+          <section><h2>Sur l’étagère</h2><DiscChips title={t} />{!t.disc && <p className="hint">Vous avez le disque ? Il ira sur l’étagère de la collection.</p>}</section>
           <section><h2>Le livre</h2>
             {t.book ? <div className="linked-book"><a href={`${LIBRARY_URL}#/livre/${encodeURIComponent(t.book.id)}`}><Icon name="books" /><span><strong>{t.book.title}</strong>{t.book.author && <small>{t.book.author}</small>}</span></a><IconButton icon="close" size={17} label="Ne plus relier ce livre" onClick={() => void updateTitle(id, { book: null })} /></div>
               : <><p className="hint">Reliez ce titre au livre dont il est tiré.</p><Button icon="link" onClick={() => setLinking(true)}>Choisir dans The Living Library</Button></>}</section>

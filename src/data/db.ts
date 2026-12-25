@@ -42,6 +42,8 @@ export interface Space {
   names: EntityName[];
   conflicts: "conflicts" | "screenConflicts";
   stores: Record<string, string>;
+  /** Champs ajoutés après coup : vides, ils ne sont pas envoyés, pour ne rien demander à des règles plus anciennes. */
+  optional?: string[];
 }
 export const LIBRARY: Space = {
   prefix: "tll", names: ENTITY_NAMES, conflicts: "conflicts",

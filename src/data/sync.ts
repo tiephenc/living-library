@@ -17,6 +17,8 @@ import { uid as newId } from "../domain/text";
 import { deviceName, type CoverRow, type LocalDB, type PendingOp } from "./db";
 import { appendLog, equal, mergePatch, type Fields } from "./merge";
 
+/** Refus du serveur : presque toujours des règles Firestore plus anciennes que l'application. */
+export const DENIED = "Le serveur refuse vos modifications : ses règles Firestore ne sont pas à jour. Tout est gardé sur cet appareil.";
 export type SyncState = "synced" | "syncing" | "offline" | "pending" | "error";
 export interface SyncStatus {
   state: SyncState;
@@ -91,6 +93,16 @@ export class SyncEngine {
     });
     void this.flush();
     await this.listen();
+  }
+
+  /** Relance tout ce qui a été refusé, par exemple après la publication des règles. */
+  async retry() {
+    await this.db.outbox.toCollection().modify((o) => { delete o.error; });
+    await this.db.coverOps.toCollection().modify((o) => { delete o.error; });
+    this.attempt = 0;
+    await this.flush();
+    await this.listen();
+    await this.refresh();
   }
 
   stop() {
@@ -281,6 +293,8 @@ export class SyncEngine {
       return this.db.outbox.where("seq").anyOf(seqs).toArray();
     });
     if (!ops.length) return;
+    const empty = this.db.space.optional ?? [];
+    for (const op of ops) for (const f of empty) if (op.patch[f] === null && (op.base[f] ?? null) === null) delete op.patch[f];
     const by = deviceName();
     const jobs = await Promise.all(ops.map(async (op) => ({
       op, copy: await this.localCopy(op),
@@ -317,7 +331,9 @@ export class SyncEngine {
 
   private async localCopy(op: PendingOp): Promise<Fields> {
     const row = (await Dexie.ignoreTransaction(() => this.db.entity(op.coll).get(op.id))) as unknown as Fields | undefined;
-    return { createdAt: op.at, ...op.base, ...row };
+    const copy: Fields = { createdAt: op.at, ...op.base, ...row };
+    for (const f of this.db.space.optional ?? []) if (copy[f] === null) delete copy[f];
+    return copy;
   }
 
   // ───────────────────────── Couvertures ─────────────────────────
@@ -433,7 +449,7 @@ function overlay<T extends Fields>(entity: T, ops: PendingOp[] | undefined): T {
 function describe(e: unknown): string {
   switch (code(e)) {
     case "resource-exhausted": return "Quota gratuit du jour atteint. Vos modifications sont gardées ici et partiront après minuit, heure du Pacifique (9 h à Paris).";
-    case "permission-denied": return "Le serveur a refusé une modification. Vérifiez que les règles Firestore du dépôt sont publiées.";
+    case "permission-denied": return DENIED;
     case "unauthenticated": return "Votre session a expiré. Reconnectez-vous : rien n’est perdu.";
     default: return `Synchronisation interrompue (${code(e)}). Nouvel essai automatique.`;
   }

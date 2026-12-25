@@ -24,7 +24,7 @@ export function ViewingForm({ title: t, viewing: v, episode: at, onClose }: { ti
   const live = byId.get(t.id) ?? t;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveViewing({ titleId: t.id, date: date || null, rating, rewatch, review: review.trim() || null, spoiler, place: place.trim() || null, tags: splitList(tags), season: episode?.s ?? (Number(season) || null), episode: episode?.e ?? null }, v?.id);
+    await saveViewing({ titleId: t.id, date: date || null, rating, rewatch, review: review.trim() || null, spoiler, place: place.trim() || null, tags: splitList(tags), season: episode?.s ?? (Number(season) || null), ...(episode ? { episode: episode.e } : {}) }, v?.id);
     if (episode) await ensureSeen(t, episode.s, episode.e, date || null);
     toast(v ? "Visionnage modifié" : "Visionnage consigné au journal");
     onClose();

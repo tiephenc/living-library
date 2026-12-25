@@ -129,6 +129,20 @@ test("film : actions rapides, profil, calendrier et filmographie", async ({ brow
   expect(errors).toEqual([]);
 });
 
+test("étagère à DVD : ranger, retrouver sur un autre appareil", async ({ browser }) => {
+  const email = newEmail(), { page, errors } = await cinema(browser, email, "up");
+  await setKey(page); await importLetterboxd(page); await go(page, "collection");
+  await page.getByRole("radio", { name: "Étagère à DVD" }).click(); await expect(page.locator(".case")).toHaveCount(8);
+  await page.getByRole("button", { name: "Ranger des disques" }).click();
+  const d = page.getByRole("dialog"); await d.getByRole("button", { name: /^Ran/ }).click();
+  await d.getByRole("radio", { name: "Blu-ray" }).click(); await d.getByRole("button", { name: /^Stalker/ }).click(); await d.getByRole("button", { name: "Voir 2 disques" }).click();
+  await expect(page.locator(".case")).toHaveCount(2); await synced(page);
+  const b = await cinema(browser, email, "in"); await synced(b.page); await go(b.page, "collection"); await b.page.getByRole("radio", { name: "Étagère à DVD" }).click();
+  await expect(b.page.getByRole("link", { name: "Stalker, Blu-ray" })).toBeVisible(); await b.page.getByRole("link", { name: "Ran, DVD" }).click();
+  await expect(b.page.getByRole("button", { name: "DVD", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect([...errors, ...b.errors]).toEqual([]);
+});
+
 for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) et mise en page, ${theme}`, async ({ browser }) => {
   test.setTimeout(150_000);
   const { page } = await cinema(browser, newEmail(), "up", { reducedMotion: "reduce", ...(theme === "Jour" ? {} : { viewport: devices["iPhone 15"].viewport, hasTouch: true, isMobile: true }) });
@@ -143,6 +157,8 @@ for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) e
     found.push(...r.violations.map((v) => `${p} : ${v.id}, ${v.nodes.length} élément(s), ex. ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message ?? v.nodes[0]!.failureSummary}`));
     for (const width of theme === "Nuit" ? [320, 393] : [1440]) { await page.setViewportSize({ width, height: 852 }); found.push(...(await inspect(page)).filter((x) => theme === "Nuit" || x.startsWith("débordement")).map((x) => `${p} à ${width} px : ${x}`)); }
   }
+  await go(page, "collection"); await page.getByRole("radio", { name: "Étagère à DVD" }).click(); await expect(page.locator(".case").first()).toBeVisible();
+  found.push(...(await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => `étagère : ${v.id} ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message}`), ...(await inspect(page)).filter((x) => theme === "Nuit" || x.startsWith("débordement")).map((x) => `étagère : ${x}`));
   expect([...new Set(found)]).toEqual([]);
 });
 

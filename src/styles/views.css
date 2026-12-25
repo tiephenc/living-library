@@ -190,6 +190,10 @@
 .conflict { padding: 20px; border-radius: 12px; background: var(--paper-3); border: 1px solid var(--line); display: grid; gap: 14px; } .versions { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); } .versions > div { display: grid; gap: 10px; align-content: start; justify-items: start; padding: 14px; border-radius: 8px; background: var(--paper-2); } .version-text { white-space: pre-line; max-height: 240px; overflow: auto; width: 100%; font-family: var(--serif); } .conflict-cover { width: 96px; border-radius: 3px; }
 @media (min-width: 600px) { .phone .window-text { bottom: 68%; } .phone .window-text p { max-width: none; } }
 
+/* ── Panne de synchronisation ── */
+.banner .inline-btn { display: block; min-height: 36px; font-size: 1rem; } .banner > svg { flex: none; }
+.phone .banner + .banner { margin-top: 0; } .phone .banner ~ .view .window, .phone .banner ~ .view .openair { margin-top: 0; }
+.rules-steps { list-style: none; counter-reset: etape; display: grid; gap: 22px; margin-top: 20px; } .rules-steps li { counter-increment: etape; position: relative; padding-left: 40px; } .rules-steps li::before { content: counter(etape); position: absolute; left: 0; top: -4px; font-family: var(--serif); font-weight: 700; font-size: 1.5rem; color: var(--brass); } .rules-steps .btn { margin-top: 10px; }
 /* Découvrir */
 .idea { text-align: left; width: 100%; } .idea .cover { width: 100%; }
 .idea-why { font-family: var(--hand); font-style: italic; font-size: 1rem; line-height: 1.22; color: var(--accent); margin-top: 5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 3.66em; }

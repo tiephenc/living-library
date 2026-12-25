@@ -102,11 +102,12 @@ service cloud.firestore {
     function validTitle() {
       let x = d();
       return x.keys().hasOnly(['kind', 'title', 'originalTitle', 'year', 'people', 'cast', 'genres', 'runtime', 'country', 'overview', 'poster', 'backdrop', 'color',
-          'tmdbId', 'imdbId', 'tvdbId', 'tvmazeId', 'status', 'favorite', 'rating', 'tags', 'seasons', 'lastAired', 'nextAir', 'seen', 'book', 'known',
+          'tmdbId', 'imdbId', 'tvdbId', 'tvmazeId', 'status', 'favorite', 'rating', 'tags', 'seasons', 'lastAired', 'nextAir', 'seen', 'book', 'disc', 'known',
           'refreshedAt', 'trashedAt', 'rev', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'applied', 'log'])
         && x.kind in ['film', 'series'] && x.title is string && x.title.size() > 0 && x.title.size() <= 500 && x.color.matches('^#[0-9a-f]{6}$')
         && x.status in ['watchlist', 'watching', 'watched', 'paused', 'abandoned'] && x.favorite is bool && optRating('rating')
         && optLink(x.poster) && optLink(x.backdrop) && x.people is list && x.cast is list && x.genres is list && x.tags is list
+        && (!('disc' in x) || x.disc in [null, 'dvd', 'bluray', 'uhd'])
         && x.seasons is list && x.seen is list && services(x.known);
     }
     function validViewing() {

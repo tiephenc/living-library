@@ -29,7 +29,7 @@ export const Poster = memo(function Poster({ of: t, big }: { of: Look; big?: boo
 });
 
 /** Appui long au doigt : ouvre les actions sans suivre le lien. */
-function useHold(run: () => void) {
+export function useHold(run: () => void) {
   const timer = useRef(0), held = useRef(false), stop = () => clearTimeout(timer.current);
   return {
     onPointerDown: (e: React.PointerEvent) => { held.current = false; if (e.pointerType === "touch") timer.current = window.setTimeout(() => { held.current = true; navigator.vibrate?.(8); run(); }, 420); },

@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Title } from "../../src/domain/screen";
 import { local, openLocal } from "../../src/data/db";
 import { mergePatch } from "../../src/data/merge";
-import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, rateEpisode, saveNote, saveViewing, titleDefaults, updateTitle } from "../../cinema/src/data/actions";
+import { addTitle, deleteViewing, letterboxdId, markSeen, purgeTitle, rate, rateEpisode, saveNote, saveViewing, titleDefaults, updateTitle, viewingDefaults } from "../../cinema/src/data/actions";
 import { createBackup, parseBackup, restoreBackup } from "../../cinema/src/data/backup";
 import { fromTmdb, fromTvmaze, fromWikidata, toFields } from "../../cinema/src/data/catalog";
 import { parseCsv, toCsv } from "../../src/data/csv";
 import { apply, markSent, plan, read, readFeed, toBingers, toLetterboxd } from "../../cinema/src/data/exchange";
 import { CINEMA } from "../../cinema/src/data/space";
-import { airedEpisodes, candidates, computeStats, draw, lastSeen, monthCells, progress, shiftMonth, spent, statusFromSeen, upcoming, type Cinema } from "../../cinema/src/domain/logic";
+import { airedEpisodes, candidates, computeStats, draw, lastSeen, monthCells, packDiscs, progress, shiftMonth, spent, statusFromSeen, upcoming, type Cinema } from "../../cinema/src/domain/logic";
 // @ts-expect-error script sans types
 import { merge as mergeFeed, parseRss } from "../../scripts/letterboxd.mjs";
 
@@ -236,6 +236,15 @@ describe("suivi et journal", () => {
     const all = upcoming(x, [{ e: 2, name: "Deux", date: "2026-02-25" }, { e: 3, name: "La fin", date: "2026-03-04" }, { e: 4, name: "", date: "2026-03-04" }, { e: 5, name: "Cinq", date: "2026-03-11" }], "2026-03-01");
     expect(all.map((r) => [r.date, r.episodes.map((e) => e.e)])).toEqual([["2026-03-04", [3, 4]], ["2026-03-11", [5]]]);
     expect(upcoming(t({}), [], "2026-03-01")).toEqual([]);
+  });
+  it("n’envoie pas les champs récents quand ils sont vides : des règles plus anciennes les refuseraient", () => {
+    expect(viewingDefaults({ titleId: "t" })).not.toHaveProperty("episode"); expect(titleDefaults({ kind: "film", title: "Ran" })).not.toHaveProperty("disc");
+  });
+  it("range les boîtiers sans déborder, coups de cœur de face", () => {
+    const many = Array.from({ length: 40 }, (_, i) => t({ id: String(i), kind: i % 5 ? "film" : "series", favorite: i % 9 === 0, seasons: [{ n: 1, count: 8 }] })), rows = packDiscs(many, 320, 200);
+    expect(rows.flat().map((x) => x.t.id)).toEqual(many.map((x) => x.id));
+    for (const r of rows) expect(r.reduce((n, x) => n + x.width + 2, -2)).toBeLessThanOrEqual(320);
+    expect(rows.flat().filter((x) => x.face)).toHaveLength(5);
   });
   it("retient la date du dernier épisode vu", () => {
     expect(lastSeen(t({ seen: ["1:1:2026-01-03", "1:2:", "1:3:2025-12-30"] }))).toBe("2026-01-03");

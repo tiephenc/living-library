@@ -95,3 +95,18 @@
 .settings h3 { margin-top: 8px; } .steps { list-style: decimal; padding-left: 22px; display: grid; gap: 10px; } .steps a, .settings p a { text-decoration: underline; text-underline-offset: 3px; } .legacy progress { flex-basis: 100%; }
 .actions, .episode-sheet { min-width: 0; } .mark { --mark-disc: #d9a957; }
 .person > .hint { margin-bottom: 20px; }
+.phone .banner ~ .view .openair { padding-top: 34px; }
+
+/* ── Étagère à DVD ── */
+.disc-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .discs { margin-top: 14px; } .discs .shelf { contain-intrinsic-size: auto 240px; } .discs .shelf-books { padding: 0 16px; }
+.case { flex: none; position: relative; height: var(--h); overflow: hidden; border-radius: 2px; background: var(--cloth); color: #fff; box-shadow: inset 2px 0 1px rgba(255,255,255,.2), inset -2px 0 2px rgba(0,0,0,.45); transition: transform .24s var(--ease); -webkit-touch-callout: none; }
+.case img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; } .case img[hidden] { display: none; } .case::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(0,0,0,.42), rgba(255,255,255,.12) 20%, transparent 55%, rgba(0,0,0,.4)), rgba(12,8,12,.56); }
+.case > span { position: absolute; z-index: 2; left: 0; right: 0; } .case-title { top: 32px; bottom: 26px; writing-mode: vertical-rl; display: block; line-height: 1; padding-inline: calc(50% - .5em) 0; font-family: var(--serif); font-weight: 700; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.case-logo { top: 0; height: 26px; display: grid; place-items: center; font: 700 8px/1 var(--sans); letter-spacing: -.02em; } .case-year { bottom: 6px; text-align: center; font: 600 10px/1 var(--sans); }
+.case[data-disc="dvd"] .case-logo { background: #141216; } .case[data-disc="bluray"] .case-logo { background: #0f5fa8; font-size: 6.5px; } .case[data-disc="uhd"] .case-logo { background: #0c0c0d; color: #f0c040; }
+.case-face { flex: none; margin-inline: 6px; padding: 7px 0 0; border-radius: 3px; background: #17141a; transition: transform .24s var(--ease); height: var(--h); } .case-face[data-disc="bluray"] { background: #0f5fa8; } .case-face .poster { height: 100%; width: 100%; aspect-ratio: auto; border-radius: 0 0 3px 3px; }
+.case:focus-visible, .case-face:focus-visible { transform: translateY(-10px); } @media (hover: hover) { .case:hover, .case-face:hover { transform: translateY(-10px); } }
+.disc-picker { margin-top: 6px; } .disc-picker em { font: 650 .82rem var(--sans); color: var(--moss); }
+.disc-tools .segmented { width: 250px; } .phone .disc-tools .segmented { width: 100%; } .phone .disc-tools select { flex: 1; min-width: 0; }
+/* La lune se lève derrière la toile : ni les palmes ni la barre du haut ne la coupent. */
+.moon { position: absolute; z-index: -1; right: 13%; top: -23px; width: 76px; height: 76px; border-radius: 50%; background: var(--c-moon); box-shadow: 0 0 34px 4px color-mix(in srgb, var(--c-moon) 34%, transparent); } .desk .moon { top: -40px; width: 104px; height: 104px; }

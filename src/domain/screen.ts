@@ -2,6 +2,7 @@
 import type { Conflict, Direction, Entity } from "./types";
 
 export type Kind = "film" | "series";
+export type Disc = "dvd" | "bluray" | "uhd";
 export type WatchStatus = "watchlist" | "watching" | "watched" | "paused" | "abandoned";
 /** Service qui connaît déjà cette information : elle ne lui sera pas renvoyée. */
 export type Service = "letterboxd" | "bingers";
@@ -42,6 +43,8 @@ export interface Title extends Entity {
   seen: string[];
   /** Livre de The Living Library dont l'œuvre est adaptée. */
   book: LinkedBook | null;
+  /** Boîtier possédé, rangé sur l'étagère. Absent si on n'a pas le disque. */
+  disc?: Disc | null;
   known: Service[];
   /** Dernière lecture du catalogue. */
   refreshedAt: number | null;

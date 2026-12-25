@@ -34,6 +34,8 @@ test("album : chercher, noter les titres, reprendre la moyenne, consigner une cr
   await page.getByRole("button", { name: "Je l’ai écouté" }).click();
   await page.getByRole("dialog").getByLabel("Critique").fill("Une lumière qui bouge derrière un rideau.");
   await page.getByRole("dialog").getByRole("button", { name: "Consigner" }).click();
+  // Le champ garde le texte jusqu'à la fermeture de la fenêtre.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Une lumière qui bouge derrière un rideau.")).toBeVisible();
   await go(page, "journal"); await expect(page.locator(".diary strong", { hasText: "Heaven or Las Vegas" })).toBeVisible();
   await go(page, "classements"); await page.getByRole("button", { name: "Titres", exact: true }).click(); await expect(page.locator(".ranked").getByText("Iceblink Luck")).toBeVisible();

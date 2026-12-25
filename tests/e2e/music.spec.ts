@@ -99,6 +99,8 @@ for (const theme of ["Jour", "Nuit"]) test(`musique : accessibilité (WCAG AA) e
   test.setTimeout(150_000);
   const { page, errors } = await music(browser, newEmail(), "up", { reducedMotion: "reduce", ...(theme === "Jour" ? {} : { viewport: devices["iPhone 15"].viewport, hasTouch: true, isMobile: true }) });
   await restoreRecords(page); await page.getByRole("radio", { name: theme }).click();
+  // Le thème passe par la base locale avant de s'appliquer : sans cette attente, la première page serait mesurée entre deux palettes.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Jour" ? "day" : "night");
   const found: string[] = [], check = async (name: string) => {
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     found.push(...r.violations.map((v) => `${name} : ${v.id}, ${v.nodes.length} élément(s), ex. ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message ?? v.nodes[0]!.failureSummary}`));

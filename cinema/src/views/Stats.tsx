@@ -25,8 +25,7 @@ export default function Stats({ year }: { year: number | null }) {
           {year ? <section><h2>Mois après mois</h2><Columns label="Films et épisodes par mois" data={s.months.map((value, i) => ({ label: MONTHS[i]![0]!.toUpperCase() + "\u200b".repeat(i), full: MONTHS[i], value }))} unit={["séance", "séances"]} /></section>
             : all.years.length > 0 && <section><h2>Films et épisodes par année</h2><Columns label="Films et épisodes par année" data={all.years} unit={["séance", "séances"]} onPick={(y) => go(`statistiques/${y}`)} /></section>}
           {s.average !== null && <section><h2>Répartition des notes</h2><Columns label="Répartition des notes" data={s.ratings.map((r) => ({ ...r, full: `${r.label} sur 5` }))} unit={T} /></section>}
-          <Ladder title="Cinéastes" data={s.people} unit={T} /><Ladder title="Genres" data={s.genres} unit={T} /><Ladder title="Visages familiers" data={s.cast.filter((x) => x.value > 1)} unit={T} /><Ladder title="Pays" data={s.countries} unit={T} />
-          {s.decades.length > 1 && <section><h2>Décennies</h2><Columns label="Titres par décennie" data={s.decades} unit={T} /></section>}
+          <Ladder title="Cinéastes" data={s.people} unit={T} /><Ladder title="Genres" data={s.genres} unit={T} />
         </div>
         {year && s.best.length > 0 && <section><h2>Mon classement {year}</h2><Ranked titles={s.best.slice(0, 10)} podium /></section>}
       </>}

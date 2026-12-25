@@ -41,7 +41,7 @@ export default function Rankings() {
       <PageHead title="Classements" />
       <div className="chips chips-scroll">{TABS.map(([k, l]) => <Chip key={k} on={k === tab} onClick={() => setTab(k)}>{k === "year" ? `Vus en ${year}` : l}</Chip>)}</div>
       {!total && <Empty plant="palm" title="Rien à classer ici pour l’instant"><p>Notez vos films et vos séries pour les voir apparaître.</p></Empty>}
-      {grouped ? <div className="rank-groups">{groups.slice(0, shown).map((g) => <section key={g.name}><header><h2>{g.name}</h2><span className="aside">{g.note}</span></header><Ranked titles={g.titles.slice(0, 5)} /></section>)}</div>
+      {grouped ? <div className="rank-groups">{groups.slice(0, shown).map((g) => <section key={g.name}><header><h2>{tab === "people" ? <a href={`#/personne/${encodeURIComponent(g.name)}`}>{g.name}</a> : g.name}</h2><span className="aside">{g.note}</span></header><Ranked titles={g.titles.slice(0, 5)} /></section>)}</div>
         : <Ranked key={tab} titles={groups[0]!.titles.slice(0, shown)} podium={tab !== "long"} side={tab === "long" ? (t) => <span className="rank-value">{duration(t.runtime)}</span> : undefined} />}
       {sentinel}
     </>

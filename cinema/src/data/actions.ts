@@ -17,7 +17,7 @@ export const titleDefaults = (d: TitleInput): Data<Title> => ({
   tags: [], seasons: [], lastAired: null, nextAir: null, seen: [], book: null, known: [], refreshedAt: null, trashedAt: null, ...d,
 });
 export const viewingDefaults = (d: Partial<Data<Viewing>> & { titleId: string }): Data<Viewing> => ({
-  date: null, rating: null, rewatch: false, review: null, spoiler: false, place: null, tags: [], season: null, known: [], ...d,
+  date: null, rating: null, rewatch: false, review: null, spoiler: false, place: null, tags: [], season: null, episode: null, known: [], ...d,
 });
 
 export async function addTitle(d: TitleInput): Promise<string> {
@@ -54,6 +54,19 @@ export async function markSeen(t: Title, episodes: [number, number][], on: boole
   const have = new Set(now.seen.map(key));
   const seen = on ? [...now.seen, ...episodes.filter(([s, e]) => !have.has(`${s}:${e}`)).map(([s, e]) => seenEntry(s, e, date))] : now.seen.filter((x) => !keys.has(key(x)));
   await updateTitle(t.id, { seen, status: status ?? statusFromSeen({ ...now, seen }) });
+}
+
+/** Note d'un épisode : portée par son visionnage au journal, créé au besoin. L'épisode est alors vu. */
+export async function rateEpisode(t: Title, s: number, e: number, rating: number | null) {
+  const mine = (await viewingsOf(t.id)).find((v) => v.season === s && v.episode === e);
+  if (!mine) { if (rating !== null) await saveViewing({ titleId: t.id, season: s, episode: e, date: isoDate(), rating }); }
+  else if (rating === null && !mine.review) await deleteViewing(mine);
+  else await saveViewing({ titleId: t.id, rating }, mine.id);
+  if (rating !== null) await ensureSeen(t, s, e);
+}
+export async function ensureSeen(t: Title, s: number, e: number, date: string | null = isoDate()) {
+  const now = (await local().entity("screenTitles").get(t.id)) ?? t;
+  if (!now.seen.some((x) => { const p = parseSeen(x); return p.s === s && p.e === e; })) await markSeen(now, [[s, e]], true, date);
 }
 
 /** Identifiant stable d'un visionnage venu de Letterboxd : le fichier et le flux RSS désignent la même entrée. */
@@ -105,7 +118,7 @@ export async function saveNote(d: Partial<Data<ScreenNote>> & { titleId: string 
   return id;
 }
 
-export const DEFAULT_PREFS: Data<ScreenPreferences> = { displayName: null, theme: "auto", motion: "auto", sort: "added", dir: "desc", yearlyGoal: null, tmdbKey: null, letterboxdUser: null };
+export const DEFAULT_PREFS: Data<ScreenPreferences> = { displayName: null, theme: "auto", motion: "auto", sort: "added", dir: "desc", yearlyGoal: null, tmdbKey: null, letterboxdUser: null, topFilms: [] };
 export const savePrefs = (p: Partial<Data<ScreenPreferences>>) => change("screenPreferences", "main", p);
 
 /** Ajout en nombre (import, restauration) : une seule transaction locale. Les identifiants doivent être nouveaux. */

@@ -2,12 +2,14 @@ import { useMemo } from "react";
 import type { Book } from "../domain/types";
 import { bookDimensions } from "../domain/dimensions";
 import { listBooks } from "../domain/filters";
-import { yearReport } from "../domain/stats";
+import { computeStats, yearReport } from "../domain/stats";
 import { authorsLabel, formatDate, formatRating, hash, isoDate, plural } from "../domain/text";
 import { BookTile, Cover } from "../ui/book";
 import { Button, Empty, Stars, useDesktop } from "../ui/kit";
 import { Plant } from "../ui/flora";
 import { useApp } from "../ui/store";
+import { BookIdeas } from "./BookIdeas";
+import { Columns } from "./Charts";
 
 function greeting() {
   const h = new Date().getHours();
@@ -81,6 +83,7 @@ export default function Home() {
       quote: passages.length ? passages.sort((a, b) => (a.id < b.id ? -1 : 1))[day % passages.length]! : null,
       pick: loved.length ? loved[day % loved.length]! : null,
       report: yearReport(lib, year),
+      stats: computeStats(lib),
       lists: lib.lists.filter((l) => l.visibility === "home").slice(0, 4),
     };
   }, [lib, year]);
@@ -96,6 +99,8 @@ export default function Home() {
         </Empty>
       )}
       {data.latest.length > 0 && <Row title="Derniers arrivés" href="#/bibliotheque" more="Toute la bibliothèque" books={data.latest} />}
+
+      {lib.books.length > 0 && <BookIdeas />}
 
       {(data.quote || data.pick) && (
         <div className="spread">
@@ -138,6 +143,8 @@ export default function Home() {
                 : "Aucune lecture achevée pour l’instant."}
               {data.report.authors[0] && data.report.authors[0].value > 1 && <> Auteur le plus fréquenté : <b>{data.report.authors[0].label}</b>.</>}
             </p>
+            {data.report.readings > 0 && <Columns label={`Lectures de ${year}, mois par mois`} data={data.report.months.map((value, i) => ({ label: "JFMAMJJASOND"[i]! + "\u200b".repeat(i), full: new Date(year, i, 15).toLocaleDateString("fr-FR", { month: "long" }), value }))} unit={["lecture", "lectures"]} />}
+            <p className="hint">Depuis le début : {plural(data.stats.read, "livre lu", "livres lus")}{data.stats.averageRating !== null && `, note moyenne ${formatRating(data.stats.averageRating)}`}{data.stats.genres[0] && `, surtout ${data.stats.genres[0].label.toLocaleLowerCase("fr")}`}.</p>
             {prefs.yearlyGoal && <p className="goal"><progress max={prefs.yearlyGoal} value={Math.min(prefs.yearlyGoal, data.report.readings)} />{data.report.readings} sur {prefs.yearlyGoal}</p>}
           </section>
         </div>

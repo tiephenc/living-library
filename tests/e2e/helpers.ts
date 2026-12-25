@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test";
 import { sampleBackup } from "./fixture";
 
 export const PASSWORD = "jungle-et-papier";
@@ -12,9 +12,12 @@ export async function sign(page: Page, email: string, mode: "up" | "in") {
   await page.getByRole("button", { name: mode === "up" ? "Créer mon compte" : "Se connecter" }).click();
   await expect(page.getByRole("navigation", { name: "Navigation principale" })).toBeVisible();
 }
+/** Les catalogues réels ne répondent pas pendant les tests ; un parcours qui en a besoin pose ses propres réponses ensuite. */
+export const quiet = (context: BrowserContext) => context.route(/openlibrary\.org|catalogue\.bnf\.fr|inventaire\.io|googleapis\.com\/books|api\.tvmaze\.com|wikidata\.org/, (r) => r.abort());
 /** Un « appareil » = un contexte isolé : son propre IndexedDB, son propre cache, sa propre session. */
 export async function device(browser: Browser, email: string, mode: "up" | "in", options: BrowserContextOptions = {}) {
   const context = await browser.newContext({ baseURL: "http://127.0.0.1:4173", locale: "fr-FR", viewport: { width: 1440, height: 900 }, ...options });
+  await quiet(context);
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${e.message}\n${e.stack}`));

@@ -8,6 +8,9 @@ for (const theme of ["Jour", "Nuit"]) test(`accessibilité automatique (WCAG AA)
   const { page } = await device(browser, newEmail(), "up", { reducedMotion: "reduce" });
   await restoreSample(page);
   await page.getByRole("radio", { name: theme }).click();
+  // Le choix passe par la base locale : sur une machine lente, la page change de couleurs plus d'une seconde après le clic.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Nuit" ? "night" : "day");
+  await expect(page.locator("body")).toHaveCSS("background-color", theme === "Nuit" ? "rgb(18, 26, 20)" : "rgb(243, 236, 218)");
   const found: string[] = [];
   for (const p of PAGES) {
     await go(page, p);

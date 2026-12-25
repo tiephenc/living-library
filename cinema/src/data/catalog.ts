@@ -24,7 +24,7 @@ async function request(url: string, headers: Record<string, string>, signal?: Ab
   if (!res.ok) throw new HttpError(res.status);
   return res.json();
 }
-function get(url: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Json> {
+export function get(url: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Json> {
   const known = memory.get(url);
   if (known) return known;
   const p = request(url, headers, signal);

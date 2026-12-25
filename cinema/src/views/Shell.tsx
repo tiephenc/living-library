@@ -17,6 +17,7 @@ const NAV: { page: string; icon: IconName; label: string; short: string; also?: 
   { page: "journal", icon: "journal", label: "Journal", short: "Journal" },
 ];
 const MORE: { page: string; icon: IconName; label: string }[] = [
+  { page: "decouvrir", icon: "compass", label: "Découvrir" },
   { page: "profil", icon: "user", label: "Profil" },
   { page: "classements", icon: "ranking", label: "Classements" },
   { page: "carnet", icon: "notebook", label: "Carnet" },

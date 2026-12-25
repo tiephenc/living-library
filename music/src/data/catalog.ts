@@ -5,7 +5,7 @@
  * ses images et ses prix : ils ne sont ni enregistrés ni synchronisés.
  */
 import type { Album, AlbumKind, Pressing, RecordFormat, Track } from "../../../src/domain/music";
-import { yearOf } from "../../../src/domain/text";
+import { normalize, yearOf } from "../../../src/domain/text";
 
 type Json = Record<string, any>;
 export class CatalogError extends Error { constructor(readonly status: number) { super(`HTTP ${status}`); } }
@@ -29,12 +29,15 @@ function paced(gap: number) {
       await new Promise((r) => setTimeout(r, Math.max(0, last + gap - Date.now())));
       signal?.throwIfAborted();
       last = Date.now();
-      const p = request(url).catch(async (e) => {
-        if (!(e instanceof CatalogError) || (e.status !== 503 && e.status !== 429)) throw e;
-        await new Promise((r) => setTimeout(r, 2500));
+      // MusicBrainz répond souvent « occupé » pendant quelques secondes : on insiste, de plus en plus lentement.
+      const attempt = (waits: number[]): Promise<Json> => request(url).catch(async (e) => {
+        const passing = e instanceof CatalogError ? e.status === 503 || e.status === 429 : e instanceof TypeError && globalThis.navigator?.onLine !== false;
+        if (!waits.length || !passing) throw e;
+        await new Promise((r) => setTimeout(r, waits[0]));
         last = Date.now();
-        return request(url);
+        return attempt(waits.slice(1));
       });
+      const p = attempt([1500, 2500, 5000]);
       memory.set(url, p);
       p.catch(() => memory.delete(url));
       return p;
@@ -110,8 +113,16 @@ export function rankGroups(groups: Json[]): Json[] {
 }
 export async function search(text: string, token: string | null, signal?: AbortSignal): Promise<Found[]> {
   if (isBarcode(text)) return byBarcode(text, token, signal);
-  const r = await mb(`release-group?query=${encodeURIComponent(text.trim())}&dismax=true&limit=40`, signal);
-  return rankGroups((r["release-groups"] ?? []) as Json[]).slice(0, 20).map(groupOf);
+  const r = await mb(`release-group?query=${encodeURIComponent(text.trim())}&dismax=true&limit=100`, signal);
+  const hits = rankGroups((r["release-groups"] ?? []) as Json[]), asked = normalize(text.trim());
+  // Un nom d'artiste seul : sa discographie passe devant les albums qui portent ce nom.
+  if (hits.some((g) => credit(g).some((a) => normalize(a) === asked))) {
+    const own = await mb(`release-group?query=${encodeURIComponent(`artistname:"${asked.replace(/["\\]/g, " ")}" AND primarytype:album`)}&limit=100`, signal).catch(() => null);
+    const albums = rankGroups(((own?.["release-groups"] ?? []) as Json[]).filter((g) => credit(g).some((a) => normalize(a) === asked)));
+    const ids = new Set(albums.map((g) => g.id));
+    return [...albums.slice(0, 30), ...hits.filter((g) => !ids.has(g.id)).slice(0, 10)].map(groupOf);
+  }
+  return hits.slice(0, 20).map(groupOf);
 }
 /** Le code-barres désigne un pressage précis : la fiche du disque est remplie en même temps que l'album. */
 export async function byBarcode(code: string, token: string | null, signal?: AbortSignal): Promise<Found[]> {
@@ -140,12 +151,24 @@ export async function identify(a: Pick<Album, "title" | "artists">, signal?: Abo
 
 // ───────────── Fiche complète et pressages ─────────────
 
-const releases = (mbid: string, signal?: AbortSignal) => mb(`release?release-group=${mbid}&inc=media+labels&limit=100`, signal).then((r) => (r.releases ?? []) as Json[]);
-/** L'édition de référence : officielle, la plus ancienne, sans les disques en plus des coffrets. */
+/** Un album très réédité dépasse cent pressages : trois pages au plus. */
+async function releases(mbid: string, signal?: AbortSignal): Promise<Json[]> {
+  const out: Json[] = [];
+  for (let total = 1; out.length < Math.min(total, 300);) {
+    const r = await mb(`release?release-group=${mbid}&inc=media+labels&limit=100${out.length ? `&offset=${out.length}` : ""}`, signal), page = (r.releases ?? []) as Json[];
+    if (!page.length) break;
+    out.push(...page); total = r["release-count"] ?? 0;
+  }
+  return out;
+}
+/** L'édition de référence : officielle, au nombre de titres le plus courant (ni extrait promotionnel, ni coffret), et la plus ancienne. */
 export function reference(all: Json[]): Json | null {
   const official = all.filter((r) => r.status === "Official"), pool = (official.length ? official : all).filter((r) => (r.media ?? []).some((m: Json) => m["track-count"] > 0));
   const size = (r: Json) => (r.media as Json[]).reduce((n, m) => n + (m["track-count"] ?? 0), 0);
-  return pool.sort((a, b) => (a.date || "9999").slice(0, 4).localeCompare((b.date || "9999").slice(0, 4)) || size(a) - size(b))[0] ?? null;
+  const sizes = new Map<number, number>();
+  for (const r of pool) sizes.set(size(r), (sizes.get(size(r)) ?? 0) + 1);
+  const usual = [...sizes].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+  return pool.filter((r) => size(r) === usual).sort((a, b) => (a.date || "9999").slice(0, 4).localeCompare((b.date || "9999").slice(0, 4)))[0] ?? null;
 }
 export const tracksOf = (release: Json): Track[] => ((release.media ?? []) as Json[]).flatMap((m, i) => ((m.tracks ?? []) as Json[]).map((t) => ({ title: String(t.title), seconds: t.length ? Math.round(t.length / 1000) : null, disc: Number(m.position ?? i + 1) }))).slice(0, 400);
 
@@ -179,7 +202,7 @@ function itemOf(x: Json, wanted: boolean): DiscogsItem {
   return { discogsId: b.id ?? x.id, title: b.title ?? "", artists: ((b.artists ?? []) as Json[]).map((a) => unsuffixed(a.name)), year: b.year || null, genres: [...(b.styles ?? []), ...(b.genres ?? [])].slice(0, 4), label: b.labels?.[0]?.name ? unsuffixed(b.labels[0].name) : null,
     catno: b.labels?.[0]?.catno && b.labels[0].catno !== "none" ? b.labels[0].catno : null, format: f.format, discs: f.discs, edition: f.edition, wanted, rating: x.rating || null, addedAt: x.date_added?.slice(0, 10) ?? null, media: note(1), sleeve: note(2), notes: wanted ? (typeof x.notes === "string" ? x.notes || null : null) : note(3) };
 }
-/** Collection et liste de recherche d'un profil Discogs. Le jeton n'est utile que si le profil est privé. */
+/** Collection et liste de recherche d'un profil Discogs. L'API refuse toute lecture sans jeton, même d'un profil public (constaté le 25/12/2026). */
 export async function discogsProfile(user: string, token: string | null, step: (n: number) => void, signal?: AbortSignal): Promise<DiscogsItem[]> {
   const name = encodeURIComponent(user.trim()), out: DiscogsItem[] = [];
   for (const [path, list, wanted] of [[`users/${name}/collection/folders/0/releases`, "releases", false], [`users/${name}/wants`, "wants", true]] as const)

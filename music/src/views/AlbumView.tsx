@@ -138,7 +138,7 @@ function Copy({ record: r, album: a, onEdit }: { record: Pressing; album: Album;
       <header>{isVinyl(r) && <Disc tint={r.tint} album={a} />}<div><strong>{r.discs > 1 && `${r.discs} × `}{FORMAT[r.format]}{r.colorName && `, ${r.colorName.toLowerCase()}`}</strong><small>{r.state === "lent" ? `Prêté à ${r.lentTo ?? "quelqu’un"}${r.lentOn ? ` depuis le ${formatDate(r.lentOn)}` : ""}` : r.state === "wanted" ? "Recherché" : "Dans la collection"}</small></div><IconButton icon="edit" size={18} label="Modifier l’exemplaire" onClick={onEdit} /></header>
       {lines.map((x) => <p key={String(x)}>{x}</p>)}
       <div className="row">{r.state === "owned" && <Button icon="disc" onClick={async () => { const l = await spin(r); toast("Écoute du jour consignée", { label: "Annuler", run: () => void remove("musicListens", l) }); }}>Sur la platine</Button>}
-        {r.discogsId && (price === null || price === "failed" ? <button type="button" className="inline-btn" onClick={() => void ask()}>{price ? "Discogs ne répond pas, réessayer" : "Prix du moment"}</button> : price === "busy" ? <span className="hint">Demande à Discogs…</span>
+        {r.discogsId && prefs.discogsToken && (price === null || price === "failed" ? <button type="button" className="inline-btn" onClick={() => void ask()}>{price ? "Discogs ne répond pas, réessayer" : "Prix du moment"}</button> : price === "busy" ? <span className="hint">Demande à Discogs…</span>
           : <span className="hint">{price.lowest !== null ? `À partir de ${euros(price.lowest)}, ${plural(price.forSale, "exemplaire")} en vente.` : "Aucun exemplaire en vente."} <a href={price.url} target="_blank" rel="noreferrer">Data provided by Discogs</a></span>)}</div>
     </article>
   );

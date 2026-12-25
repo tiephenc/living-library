@@ -59,10 +59,10 @@ test("vinyles : code-barres, choix du pressage, platine, prêt", async ({ browse
   await synced(page); expect(errors).toEqual([]);
 });
 
-test("Discogs : profil public, profil privé, reprise sans doublon, inventaire", async ({ browser }) => {
+test("Discogs : profil lu, accès refusé, reprise sans doublon, inventaire", async ({ browser }) => {
   const { page, errors } = await music(browser, newEmail(), "up");
   await go(page, "echanges"); const user = page.getByLabel("Pseudo Discogs");
-  await user.fill("prive"); await user.blur(); await page.getByRole("button", { name: "Lire mon profil" }).click(); await expect(page.getByRole("alert")).toContainText("privée");
+  await page.getByLabel("Jeton Discogs").fill("jeton-de-test"); await page.getByLabel("Jeton Discogs").blur(); await user.fill("prive"); await user.blur(); await page.getByRole("button", { name: "Lire mon profil" }).click(); await expect(page.getByRole("alert")).toContainText("refuse l’accès");
   await user.fill("disquaire"); await user.blur(); await page.waitForTimeout(500); await page.getByRole("button", { name: "Lire mon profil" }).click();
   const d = page.getByRole("dialog"); await expect(d.getByText("Disques recherchés")).toBeVisible({ timeout: 20_000 }); await d.getByRole("button", { name: "Importer", exact: true }).click(); await expect(d).toHaveCount(0);
   await page.getByRole("button", { name: "Lire mon profil" }).click(); await expect(d.getByText("Tout est déjà dans votre collection.")).toBeVisible(); await d.getByRole("button", { name: "Fermer" }).last().click();

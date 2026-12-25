@@ -8,7 +8,7 @@ import { apply, fromDiscogs, inventory, parseFile, plan, type Incoming } from ".
 import { refreshAll } from "../data/refresh";
 import { useMusic } from "../store";
 
-const problem = (e: unknown) => (e instanceof CatalogError ? e.status === 404 ? "Ce profil Discogs n’existe pas. Vérifiez le pseudo." : e.status === 401 || e.status === 403 ? "Cette collection est privée. Rendez-la publique dans vos réglages Discogs, ou ajoutez un jeton dans Réglages." : `Discogs a répondu par une erreur (${e.status}). Réessayez dans une minute.` : "Discogs ne répond pas. Vérifiez la connexion, puis réessayez.");
+const problem = (e: unknown) => (e instanceof CatalogError ? e.status === 404 ? "Ce profil Discogs n’existe pas. Vérifiez le pseudo." : e.status === 401 || e.status === 403 ? "Discogs refuse l’accès. Vérifiez le jeton, et qu’il vient bien de ce compte si la collection est privée." : `Discogs a répondu par une erreur (${e.status}). Réessayez dans une minute.` : "Discogs ne répond pas. Vérifiez la connexion, puis réessayez.");
 
 export default function Exchange() {
   const c = useMusic(), { prefs, albums, records, toast } = c;
@@ -35,9 +35,10 @@ export default function Exchange() {
     <div className="settings">
       <PageHead title="Discogs et imports" note="Reprendre ce que vous avez déjà noté ailleurs" />
       {error && <p role="alert" className="form-error">{error}</p>}
-      <section><h2>Votre profil Discogs</h2><p className="hint">Il suffit du pseudo si votre collection est publique. Vos disques et votre liste de recherche sont lus, rien n’est modifié chez Discogs.</p>
+      <section><h2>Votre profil Discogs</h2><p className="hint">Discogs demande un jeton personnel, gratuit : ouvrez <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">vos réglages Discogs</a>, choisissez « Generate new token » et collez-le ici. Sans jeton, passez par un fichier. Vos disques et votre liste de recherche sont lus, rien n’est modifié chez Discogs.</p>
         <Field label="Pseudo Discogs"><AutoText multiline={false} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100} value={prefs.discogsUser ?? ""} onSave={(x) => savePrefs({ discogsUser: x.trim() || null })} /></Field>
-        <Button kind="primary" icon="download" disabled={!prefs.discogsUser || !!busy} onClick={() => void fetchProfile()}>{busy ?? "Lire mon profil"}</Button></section>
+        <Field label="Jeton Discogs" hint="Il suit vos appareils et reste exclu des sauvegardes."><AutoText multiline={false} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={200} value={prefs.discogsToken ?? ""} onSave={(x) => savePrefs({ discogsToken: x.trim() || null })} /></Field>
+        <Button kind="primary" icon="download" disabled={!prefs.discogsUser || !prefs.discogsToken || !!busy} onClick={() => void fetchProfile()}>{busy ?? "Lire mon profil"}</Button></section>
       <section><h2>Un fichier</h2><p className="hint">Export de collection ou de liste de recherche Discogs, ou export Rate Your Music : un fichier CSV dans les trois cas.</p>
         <label className="btn btn-plain">Choisir un fichier CSV<input type="file" accept=".csv,text/csv,text/plain" className="visually-hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void read(f); }} /></label></section>
       {(waiting.length > 0 || progress) && <section className="legacy" role="status"><div><h3>{waiting.length ? `${plural(waiting.length, "fiche attend", "fiches attendent")} sa pochette et ses titres` : "Toutes les fiches ont été traitées"}</h3>

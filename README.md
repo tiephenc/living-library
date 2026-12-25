@@ -182,8 +182,7 @@ Adresse : <https://tiephenc.github.io/living-library/music/>. Troisième applica
 ### À faire une fois
 
 1. Republier `firestore.rules` dans la console Firebase (partie 1). Sans cela, la musique reste sur l'appareil et ne se synchronise pas.
-2. Facultatif : dans **Discogs et imports**, saisir son pseudo Discogs pour reprendre une collection publique.
-3. Facultatif : dans **Réglages > Catalogues**, coller un jeton personnel Discogs (gratuit) pour chercher aussi les pressages et les codes-barres chez Discogs.
+2. Facultatif : dans **Discogs et imports**, saisir son pseudo et un jeton personnel Discogs (gratuit) pour reprendre sa collection. Le jeton ajoute aussi les pressages et les codes-barres de Discogs à la recherche. Sans jeton, l'export CSV de Discogs s'importe tel quel.
 
 ### Ce qu'on y fait
 

@@ -45,7 +45,7 @@ export async function records(context: BrowserContext) {
   });
   await context.route(/api\.discogs\.com/, (r) => {
     const u = r.request().url(), item = (id: number, title: string, artist: string, extra = {}) => ({ id, rating: 4, date_added: "2024-02-02T10:00:00-08:00", basic_information: { id, title, year: 2010, artists: [{ name: artist }], labels: [{ name: "4AD", catno: `X${id}` }], formats: [{ name: "Vinyl", qty: "1", descriptions: ["LP", "Album"] }], genres: ["Rock"], styles: ["Ethereal"] }, ...extra });
-    if (u.includes("/prive/")) return r.fulfill({ status: 403, json: {}, headers: cors });
+    if (!u.includes("token=jeton-de-test") || u.includes("/prive/")) return r.fulfill({ status: 401, json: {}, headers: cors });
     return r.fulfill({ headers: cors, json: u.includes("/wants") ? { pagination: { pages: 1 }, wants: [item(9, "Treasure", "Cocteau Twins")] } : { pagination: { pages: 1 }, releases: [item(7, "Victorialand", "Cocteau Twins"), item(8, "It’ll End in Tears", "This Mortal Coil")] } });
   });
 }

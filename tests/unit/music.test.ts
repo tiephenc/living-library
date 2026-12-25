@@ -89,7 +89,7 @@ describe("catalogues", () => {
   it("préfère l’original aux homonymes, et l’édition la plus ancienne", () => {
     expect(rankGroups([{ id: "x", score: 100, count: 1, "primary-type": "Single" }, { id: "y", score: 95, count: 60, "primary-type": "Album" }])[0]!.id).toBe("y");
     const media = [{ "track-count": 5 }];
-    expect(reference([{ id: "b", status: "Official", date: "1997", media }, { id: "a", status: "Official", date: "1959-08-17", media }, { id: "p", status: "Bootleg", date: "1950", media }])!.id).toBe("a");
+    expect(reference([{ id: "b", status: "Official", date: "1997", media }, { id: "a", status: "Official", date: "1959-08-17", media }, { id: "p", status: "Bootleg", date: "1950", media }, { id: "promo", status: "Official", date: "1959", media: [{ "track-count": 3 }] }])!.id).toBe("a");
     expect(tracksOf({ media: [{ position: 2, tracks: [{ title: "So What", length: 562000 }] }] })).toEqual([{ title: "So What", seconds: 562, disc: 2 }]);
   });
   it("complète une fiche sans remplacer ce qui est écrit", async () => {

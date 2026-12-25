@@ -219,7 +219,7 @@ test("classement personnel : création, ordre au glisser et aux boutons, ordre d
   await page.getByRole("button", { name: `Descendre ${before[0]}` }).click();
   await expect.poll(names).toEqual([before[1], before[0], ...before.slice(2)]);
   // Les lignes glissent vers leur nouvelle place : les mesurer pendant ce mouvement fausserait le point de dépose.
-  await page.locator(".sortable").evaluate((ol) => Promise.all(ol.getAnimations({ subtree: true }).map((x) => x.finished)));
+  await expect.poll(() => page.locator(".sortable").evaluate((ol) => [...ol.children].reduce((n, li) => n + li.getAnimations().length, 0))).toBe(0);
   const grip = page.locator(".grip"), from = (await grip.nth(2).boundingBox())!, to = (await grip.nth(0).boundingBox())!;
   await page.mouse.move(from.x + 10, from.y + 20); await page.mouse.down();
   await page.mouse.move(from.x + 10, from.y - 30, { steps: 5 }); await page.mouse.move(from.x + 10, to.y + 4, { steps: 10 }); await page.mouse.up();

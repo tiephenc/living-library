@@ -9,6 +9,7 @@ import { savePrefs, spin } from "../data/actions";
 import { knownName } from "../data/links";
 import { artistLabel, computeStats, MEDIUM, pickRecord, type Shelved } from "../domain/logic";
 import { useMusic } from "../store";
+import { AlbumIdeas } from "./AlbumIdeas";
 import { Disc, RecordTile, Sleeve, Tile } from "../ui/sleeve";
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Encore une face ?" : h < 12 ? "Bonjour" : h < 18 ? "Bon après‑midi" : "Bonsoir"; };
@@ -65,6 +66,7 @@ export default function Home() {
       <Turntable item={item} name={prefs.displayName} note={item ? "Celui-ci n’a pas tourné depuis un moment." : "La platine attend son premier disque."} onNext={vinyl.length > 1 ? () => setSeed((n) => n + 1) : undefined} />
       {!albums.length && <Empty plant="bamboo" title="Commencez par un album que vous aimez"><p>Cherchez-le par son nom, scannez le code-barres d’un vinyle, ou reprenez votre collection Discogs.</p><div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd({ start: "listened" })}>Ajouter un album</Button><a className="btn btn-plain" href="#/echanges">Importer de Discogs</a></div></Empty>}
       {d.wish.length > 0 && <Row title="À écouter" href="#/albums?statut=wishlist" more="Tous les albums à écouter">{tiles(d.wish)}</Row>}
+      <AlbumIdeas />
       {(d.recent.length > 0 || s.listens > 0) && (
         <div className="columns">
           <section><header className="section-head"><h2>Dernières écoutes</h2><a href="#/journal">Le journal</a></header>

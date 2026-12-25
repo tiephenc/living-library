@@ -90,6 +90,7 @@ describe("propositions des catalogues", () => {
   it("TMDB : genres traduits, nouveautés datées, émissions écartées", () => {
     const j = { id: 9, title: "Neuf", release_date: "2026-12-10", poster_path: "/a.jpg", genre_ids: [878], vote_average: 8, vote_count: 100 };
     expect(suggestTmdb(j, "film", why, "2026-12-25")).toMatchObject({ key: "film:9", genres: ["Science-Fiction"], fresh: true, score: 0.8, year: 2026 });
+    expect(suggestTmdb({ ...j, release_date: "2027-01-10" }, "film", why, "2026-12-25")).toBeNull();
     expect(suggestTmdb({ ...j, release_date: "2026-01-10" }, "film", why, "2026-12-25")!.fresh).toBe(false);
     expect(suggestTmdb({ id: 1, name: "Jeu", poster_path: "/a.jpg", genre_ids: [10764] }, "series", why, "2026-12-25")).toBeNull();
     expect(titleKey({ kind: "series", title: "Dark", year: 2017, tvmazeId: 17861 })).toBe("tvmaze:17861");

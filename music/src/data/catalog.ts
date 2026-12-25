@@ -47,9 +47,11 @@ function paced(gap: number) {
     return run;
   };
 }
-const mbGet = paced(1100), discogsGet = paced(1100);
+const mbGet = paced(1100), discogsGet = paced(1100), brainz = paced(350);
 /** MusicBrainz accepte une requête par seconde et par adresse : tout appel de la page doit passer par ici. */
 export const mb = (path: string, signal?: AbortSignal) => mbGet(`https://musicbrainz.org/ws/2/${path}${path.includes("?") ? "&" : "?"}fmt=json`, signal);
+/** Écoutes publiques, sans compte : trente requêtes par dix secondes au plus. */
+export const listenbrainz = (path: string, signal?: AbortSignal) => brainz(`https://api.listenbrainz.org/1/${path}`, signal);
 const discogs = (path: string, token: string | null, signal?: AbortSignal) => discogsGet(`https://api.discogs.com/${path}${token ? `${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : ""}`, signal);
 
 export const coverOf = (mbid: string) => `https://coverartarchive.org/release-group/${mbid}/front-500`;
@@ -90,7 +92,7 @@ function editionOf(r: Json): Edition {
   const only = media.filter((m) => /vinyl/i.test(m.format ?? "") === f.vinyl).length;
   return { key: r.id, source: "MusicBrainz", vinyl: f.vinyl, format: f.format, discs: Math.max(1, only), label: first?.label?.name ?? null, catno: first?.["catalog-number"] ?? null, year: yearOf(r.date), country: r.country ?? null, barcode: r.barcode || null, edition: r.disambiguation || null };
 }
-const groupOf = (g: Json): Found => ({ source: "MusicBrainz", mbid: g.id, title: g.title, artists: credit(g), year: yearOf(g["first-release-date"]), kind: kindOf(g["primary-type"], g["secondary-types"] ?? []), genres: genresOf(g), cover: coverOf(g.id) });
+export const groupOf = (g: Json): Found => ({ source: "MusicBrainz", mbid: g.id, title: g.title, artists: credit(g), year: yearOf(g["first-release-date"]), kind: kindOf(g["primary-type"], g["secondary-types"] ?? []), genres: genresOf(g), cover: coverOf(g.id) });
 
 const unsuffixed = (s: string) => s.replace(/ \(\d+\)$/, "").replace(/\*$/, "");
 export function discogsFormat(formats: Json[]) {

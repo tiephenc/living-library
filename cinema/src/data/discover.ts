@@ -3,8 +3,9 @@
  * Sans clé : TVmaze (séries) et Wikidata (films des mêmes cinéastes). Dans les deux cas, les livres aimés portés à l'écran.
  */
 import type { Kind, Title } from "../../../src/domain/screen";
-import { favoriteThemes, seeds, type Candidate, type Liked, type Taste, type Theme, type Why } from "../../../src/domain/taste";
+import { examples, favoriteThemes, seeds, type Candidate, type Liked, type Taste, type Theme, type Why } from "../../../src/domain/taste";
 import { formatRating, normalize } from "../../../src/domain/text";
+import { isEnglish, shorten, wikipedia, type About } from "../../../src/data/about";
 import { sweep } from "../../../src/data/discover";
 import { adaptations } from "../../../src/data/wikidata";
 import { fromTmdb, fromTvmaze, get, searchWikidata, tmdb, tmdbKey, type Found } from "./catalog";
@@ -20,12 +21,13 @@ const wrap = (f: Found, why: Why, more: Partial<Suggestion> = {}): Suggestion =>
 
 const DAY = 86_400_000;
 const shift = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
-/** Une sortie est une nouveauté pendant quatre mois, et dès le mois qui la précède. */
-const isFresh = (date: string | undefined, day: string) => !!date && date >= shift(day, -120) && date <= shift(day, 30);
+/** Une sortie est une nouveauté pendant quatre mois. Ce qui n'est pas encore sorti n'est pas proposé. */
+const isFresh = (date: string | undefined, day: string) => !!date && date >= shift(day, -120) && date <= day;
 export function suggestTmdb(j: Json, kind: Kind, why: Why, day: string, people: string[] = []): Suggestion | null {
-  if (j.adult || !j.poster_path || (kind === "series" && j.genre_ids?.some((g: number) => g === 10763 || g === 10764 || g === 10767))) return null;
+  const out = j.release_date || j.first_air_date;
+  if (j.adult || !j.poster_path || !out || out > day || (kind === "series" && j.genre_ids?.some((g: number) => g === 10763 || g === 10764 || g === 10767))) return null;
   const genres = (j.genre_ids ?? []).map((g: number) => TMDB_GENRES[g]).filter(Boolean), f: Found = { ...fromTmdb(j, kind), genres, ...(people.length ? { people } : {}) };
-  return wrap(f, why, { score: j.vote_count ? j.vote_average / 10 : null, votes: j.vote_count ?? 0, fresh: isFresh(j.release_date || j.first_air_date, day) });
+  return wrap(f, why, { score: j.vote_count ? j.vote_average / 10 : null, votes: j.vote_count ?? 0, fresh: isFresh(out, day) });
 }
 const said = (l: Liked) => (l.rating ? `, noté ${formatRating(l.rating)}` : "");
 
@@ -33,7 +35,7 @@ export async function discoverTitles({ taste, day, own, signal }: { taste: Taste
   const key = tmdbKey(own), jobs: { source: string; run: () => Promise<Suggestion[]> }[] = [];
   const list = (rows: Json[], kind: Kind, why: (j: Json) => Why, people?: string[]) => rows.flatMap((j) => suggestTmdb(j, kind, why(j), day, people) ?? []);
   const loved = taste.loved.map((x) => x.like), makers = [...new Map(loved.filter((l) => l.medium === "film" && l.people[0]).map((l) => [normalize(l.people[0]!), l])).values()].filter((l) => (taste.people.get(normalize(l.people[0]!))?.score ?? 0) > 0.2).slice(0, 5);
-  const themes = favoriteThemes(taste);
+  const themes = favoriteThemes(taste).map((t) => ({ ...t, like: examples(taste, t.key, ["film", "series"]) })).filter((t) => t.like);
 
   if (key) {
     const page = async (path: string, params: Record<string, string>) => ((await tmdb(path, key, params, signal)).results ?? []) as Json[];
@@ -50,19 +52,19 @@ export async function discoverTitles({ taste, day, own, signal }: { taste: Taste
       const mine = themes.filter((t) => genre(t, kind)).slice(0, 3), date = kind === "film" ? "primary_release_date" : "first_air_date", path = kind === "film" ? "discover/movie" : "discover/tv";
       for (const t of mine) {
         const g = String(genre(t, kind));
-        jobs.push({ source: "TMDB", run: async () => list(await page(path, { with_genres: g, sort_by: "vote_average.desc", "vote_count.gte": kind === "film" ? "1500" : "400", page: String(1 + (Number(day.slice(8)) % 4)) }), kind, () => ({ text: `Très bien noté, pour ${t.label}`, weight: 0.2, from: `${kind}:${t.key}` })) });
-        jobs.push({ source: "TMDB", run: async () => list(await page(path, { with_genres: g, sort_by: "popularity.desc", [`${date}.gte`]: shift(day, -120), [`${date}.lte`]: shift(day, 30), ...(kind === "film" ? { region: "FR" } : {}) }), kind, () => ({ text: `${kind === "film" ? "Sortie récente" : "Nouvelle série"}, pour ${t.label}`, weight: 0.24, from: `neuf:${kind}:${t.key}` })) });
+        jobs.push({ source: "TMDB", run: async () => list(await page(path, { with_genres: g, sort_by: "vote_average.desc", "vote_count.gte": kind === "film" ? "1500" : "400", page: String(1 + (Number(day.slice(8)) % 4)) }), kind, () => ({ text: `Très bien noté, dans la veine de ${t.like}`, weight: 0.2, from: `${kind}:${t.key}` })) });
+        jobs.push({ source: "TMDB", run: async () => list(await page(path, { with_genres: g, sort_by: "popularity.desc", [`${date}.gte`]: shift(day, -120), [`${date}.lte`]: day, ...(kind === "film" ? { region: "FR" } : {}) }), kind, () => ({ text: `${kind === "film" ? "Sortie récente" : "Nouvelle série"}, dans la veine de ${t.like}`, weight: 0.24, from: `neuf:${kind}:${t.key}` })) });
       }
     }
   } else {
     const scored = (j: Json, why: Why, fresh = false) => wrap(fromTvmaze(j), why, { score: j.rating?.average ? j.rating.average / 10 : null, votes: j.rating?.average ? 60 : 0, fresh });
     const wanted = themes.slice(0, 5), theme = (f: Found) => wanted.find((t) => (f.genres ?? []).some((g) => t.match.test(normalize(g))));
     if (wanted.length) {
-      for (const n of [0, 1, 2]) jobs.push({ source: "TVmaze", run: async () => ((await get(`https://api.tvmaze.com/shows?page=${n}`, {}, signal)) as unknown as Json[]).filter((j) => j.rating?.average >= 8 && j.image).flatMap((j) => { const t = theme(fromTvmaze(j)); return t ? [scored(j, { text: `Très bien notée, pour ${t.label}`, weight: 0.24, from: `series:${t.key}` })] : []; }) });
+      for (const n of [0, 1, 2]) jobs.push({ source: "TVmaze", run: async () => ((await get(`https://api.tvmaze.com/shows?page=${n}`, {}, signal)) as unknown as Json[]).filter((j) => j.rating?.average >= 8 && j.image).flatMap((j) => { const t = theme(fromTvmaze(j)); return t ? [scored(j, { text: `Très bien notée, dans la veine de ${t.like}`, weight: 0.24, from: `series:${t.key}` })] : []; }) });
       // Premiers épisodes des dix derniers jours, dans des langues souvent sous-titrées ici.
       for (let i = 0; i < 10; i++) jobs.push({ source: "TVmaze", run: async () => ((await get(`https://api.tvmaze.com/schedule/web?date=${shift(day, -i)}`, {}, signal)) as unknown as Json[])
         .filter((e) => e.season === 1 && e.number === 1).map((e) => e._embedded?.show as Json).filter((j) => j?.image && j.weight >= 85 && /^(French|English|Japanese|Korean|Spanish|Italian|German|Danish|Swedish|Norwegian)$/.test(j.language) && !/Reality|Talk Show|News|Game Show/.test(j.type))
-        .flatMap((j) => { const t = theme(fromTvmaze(j)); return t ? [scored(j, { text: `Nouvelle série, pour ${t.label}`, weight: 0.26, from: `neuf:${t.key}` }, true)] : []; }) });
+        .flatMap((j) => { const t = theme(fromTvmaze(j)); return t ? [scored(j, { text: `Nouvelle série, dans la veine de ${t.like}`, weight: 0.26, from: `neuf:${t.key}` }, true)] : []; }) });
     }
     for (const like of makers) if (like.tmdbId) jobs.push({ source: "Wikidata", run: async () => {
       const e = (await get(`https://www.wikidata.org/w/api.php?format=json&origin=*&action=query&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(`haswbstatement:P4947=${like.tmdbId}`)}&prop=info`, {}, signal)).query?.pages;
@@ -87,4 +89,18 @@ export async function discoverTitles({ taste, day, own, signal }: { taste: Taste
 export function ownedTitles(titles: Title[]) {
   const ids = new Set(titles.flatMap((t) => [titleKey(t), ...(t.tvmazeId ? [`tvmaze:${t.tvmazeId}`] : [])])), names = new Set(titles.flatMap((t) => [t.title, t.originalTitle ?? t.title].map((x) => `${t.kind}|${normalize(x)}|${t.year ?? ""}`)));
   return (c: Suggestion) => ids.has(c.key) || [c.title, c.item.originalTitle ?? c.title].some((x) => names.has(`${c.item.kind}|${normalize(x)}|${c.year ?? ""}`));
+}
+
+/** Synopsis français de TMDB, sinon Wikipédia, sinon le résumé anglais de TVmaze. */
+export async function aboutTitle(c: Suggestion, signal: AbortSignal): Promise<About | null> {
+  const f = c.item, own: About | null = f.overview ? { text: shorten(f.overview), source: f.source, image: null, ...(isEnglish(f.overview) ? { english: true } : {}) } : null;
+  if (own && !own.english) return own;
+  const page = { subject: f.kind, titles: [f.title, f.originalTitle ?? f.title], clues: [...(f.year ? [String(f.year)] : []), ...(f.people ?? [])] };
+  let broken: unknown = null;
+  const fr = await wikipedia("fr", page, signal).catch((e) => { broken = e; return null; });
+  // L'affiche, elle, se trouve plus souvent dans l'article anglais.
+  const en = (fr && (fr.image || c.image)) || (own && c.image) ? null : await wikipedia("en", page, signal).catch((e) => { broken = e; return null; });
+  const best = fr ?? own ?? en;
+  if (!best && broken) throw broken;
+  return best && { ...best, image: en?.image ?? fr?.image ?? null };
 }

@@ -43,6 +43,7 @@ export async function records(context: BrowserContext) {
     if (p === "release") return json({ releases: q.startsWith("barcode:") ? (q.includes(BARCODE) ? [{ ...RELEASES[2], "release-group": { id: "111", title: "Heaven or Las Vegas", "primary-type": "Album" }, "artist-credit": GROUPS[0]!["artist-credit"] }] : []) : RELEASES });
     return json({ media: [{ position: 1, tracks: [["Cherry-Coloured Funk", 192000], ["Pitch the Baby", 194000], ["Iceblink Luck", 198000]].map(([title, length]) => ({ title, length })) }] });
   });
+  await context.route(/listenbrainz\.org|wikipedia\.org|openlibrary\.org|themoviedb\.org/, (r) => r.abort());
   await context.route(/api\.discogs\.com/, (r) => {
     const u = r.request().url(), item = (id: number, title: string, artist: string, extra = {}) => ({ id, rating: 4, date_added: "2024-02-02T10:00:00-08:00", basic_information: { id, title, year: 2010, artists: [{ name: artist }], labels: [{ name: "4AD", catno: `X${id}` }], formats: [{ name: "Vinyl", qty: "1", descriptions: ["LP", "Album"] }], genres: ["Rock"], styles: ["Ethereal"] }, ...extra });
     if (!u.includes("token=jeton-de-test") || u.includes("/prive/")) return r.fulfill({ status: 401, json: {}, headers: cors });

@@ -3,9 +3,10 @@
  * Google Books, si sa clé est là : dernières parutions des auteurs. Wikidata : le livre à l'origine d'un film ou d'une série.
  */
 import type { Book } from "../domain/types";
-import { favoriteThemes, seeds, themesOf, type Candidate as Choice, type Liked, type Taste, type Why } from "../domain/taste";
+import { examples, favoriteThemes, seeds, themesOf, type Candidate as Choice, type Liked, type Taste, type Why } from "../domain/taste";
 import { formatRating, normalize } from "../domain/text";
-import { bnfRecent, genresFrom, getJson, googleBooks, googleKey, LANG3, latinName, tidy, type Candidate } from "./catalog";
+import { bnfRecent, fetchDescription, genresFrom, getJson, googleBooks, googleKey, LANG3, latinName, tidy, type Candidate } from "./catalog";
+import { isEnglish, shorten, wikipedia, type About } from "./about";
 import { sweep } from "./discover";
 import { basedOn } from "./wikidata";
 
@@ -63,18 +64,18 @@ export async function discoverBooks({ taste, books, day, apiKey, signal }: { tas
     return [...mine, ...turn(near, () => ({ text: `Parce que vous avez aimé « ${like.title} »`, weight: 0.4, from: like.id }))];
   } });
 
-  const themes = favoriteThemes(taste).filter((t) => t.subject).slice(0, 4);
+  const themes = favoriteThemes(taste).filter((t) => t.subject).map((t) => ({ ...t, like: examples(taste, t.key, ["book"]) })).filter((t) => t.like).slice(0, 4);
   for (const t of themes) jobs.push({ source: "Open Library", run: async () => {
-    const [good, recent] = await Promise.all([ask(`subject:${quoted(t.subject!)} ${lang} ratings_count:[15 TO *]`, "rating", 20, signal), ask(`subject:${quoted(t.subject!)} ${lang} first_publish_year:[${year - 1} TO ${year + 1}] readinglog_count:[3 TO *]`, "readinglog", 10, signal)]);
+    const [good, recent] = await Promise.all([ask(`subject:${quoted(t.subject!)} ${lang} ratings_count:[15 TO *]`, "rating", 20, signal), ask(`subject:${quoted(t.subject!)} ${lang} first_publish_year:[${year - 1} TO ${year}] readinglog_count:[3 TO *]`, "readinglog", 10, signal)]);
     const tag = (c: Suggestion) => (themesOf(c.genres).includes(t.key) ? c : { ...c, genres: [...c.genres, THEME_GENRE[t.key] ?? ""].filter(Boolean) });
-    return [...turn(good, () => ({ text: `Bien noté, pour ${t.label}`, weight: 0.22, from: t.key })), ...turn(recent, () => ({ text: `Paru récemment, pour ${t.label}`, weight: 0.25, from: `neuf:${t.key}` }), year - 1)].map(tag);
+    return [...turn(good, () => ({ text: `Bien noté, dans la veine de ${t.like}`, weight: 0.22, from: t.key })), ...turn(recent, () => ({ text: `Parution récente, dans la veine de ${t.like}`, weight: 0.25, from: `neuf:${t.key}` }), year - 1)].map(tag);
   } });
 
   // Parutions des auteurs aimés. Google classe par date ; un livre ancien réédité est écarté si vous l'avez déjà ou s'il n'est pas de la bonne main.
   const authors = [...taste.people].filter(([, p]) => p.score > 0.25).map(([, p]) => p.label).filter((a) => books.some((b) => b.authors.includes(a))).sort((a, b) => taste.people.get(normalize(b))!.score - taste.people.get(normalize(a))!.score).slice(0, 8);
   const recent = (c: Candidate, a: string): Suggestion[] => {
     const at = Number(c.publishedDate?.slice(0, 4)), title = c.title.replace(/\s*\([^)]*\)\s*$/, "");
-    if (!(at >= year - 1) || !c.authors.some((x) => surname(x) === surname(a)) || CHAFF.test(`${c.title} ${c.subtitle ?? ""}`) || /voir de près|feryane|books on demand|parascolaire/i.test(c.publisher ?? "")) return [];
+    if (!(at >= year - 1) || c.publishedDate! > day || !c.authors.some((x) => surname(x) === surname(a)) || CHAFF.test(`${c.title} ${c.subtitle ?? ""}`) || /voir de près|feryane|books on demand|parascolaire/i.test(c.publisher ?? "")) return [];
     const cover = c.cover ?? (c.isbn ? { url: `https://covers.openlibrary.org/b/isbn/${c.isbn}-L.jpg?default=false`, source: "Open Library" } : undefined);
     return [{ key: bookKey(title, a), item: { ...c, title, cover }, title, people: [a], genres: c.genres, image: c.cover?.url ?? null, year: at, score: null, votes: 0, fresh: true, whys: [{ text: `Parution récente de ${a}`, weight: 0.6, from: `auteur:${a}` }] }];
   };
@@ -102,4 +103,22 @@ const THEME_GENRE: Record<string, string> = { sf: "Science-fiction", fantasy: "F
 export function ownedBooks(books: Book[]) {
   const keys = new Set(books.flatMap((b) => [bookKey(b.title, b.authors[0]), bookKey(b.title.split(/, tome|, t\./i)[0]!, b.authors[0])]));
   return (c: { title: string; people: string[] }) => keys.has(bookKey(c.title, c.people[0]));
+}
+
+/** Résumé d'un livre : celui de l'éditeur s'il est en français, Wikipédia, Google Books, puis l'anglais faute de mieux. */
+export async function aboutBook(c: Suggestion, apiKey: string | null, signal: AbortSignal): Promise<About | null> {
+  const author = c.people[0] ?? "", page = { subject: "book" as const, titles: [c.title], clues: [surname(author)] };
+  const from = (text: string | undefined, source: string): About | null => (text && text.length > 60 ? { text: shorten(text), source, image: null, ...(isEnglish(text) ? { english: true } : {}) } : null);
+  const own = from(c.item.description, c.item.sources[0] ?? "Catalogue");
+  if (own && !own.english) return own;
+  // Une source muette n'empêche pas d'essayer la suivante ; si aucune ne répond, l'idée sera réessayée plus tard.
+  let broken: unknown = null;
+  const quietly = <T>(p: Promise<T>) => p.catch((e) => { broken = e; return null; });
+  const wiki = await quietly(wikipedia("fr", page, signal));
+  if (wiki) return wiki;
+  const google = googleKey(apiKey) ? await quietly(googleBooks.search({ text: `intitle:${quoted(c.title)} inauthor:${quoted(surname(author))}`, isbn: null, apiKey }, signal)) : null;
+  const hits = (google ?? []).filter((g) => bookKey(g.title, g.authors[0]) === c.key).flatMap((g) => { const a = from(g.description, "Google Books"); return a ? [{ ...a, image: g.cover?.url ?? null }] : []; });
+  const found = hits.find((h) => !h.english) ?? own ?? from(await fetchDescription(c.item), "Open Library") ?? hits[0] ?? await quietly(wikipedia("en", page, signal));
+  if (!found && broken) throw broken;
+  return found;
 }

@@ -153,7 +153,7 @@ export async function details(t: Pick<Title, "kind"> & Partial<Known>, own: stri
     const id = t.tvmazeId ?? (t.imdbId || t.tvdbId ? (await get(`https://api.tvmaze.com/lookup/shows?${t.tvdbId ? `thetvdb=${t.tvdbId}` : `imdb=${t.imdbId}`}`, {}, signal)).id : null);
     if (id) return fromTvmaze(await get(`https://api.tvmaze.com/shows/${id}?embed[]=episodes&embed[]=cast`, {}, signal));
   }
-  // Un film relevé chez Letterboxd porte son identifiant TMDB, que Wikidata connaît aussi : pas d'homonyme possible.
+  // Un film qui porte son identifiant TMDB se retrouve chez Wikidata, qui le connaît aussi : pas d'homonyme possible.
   if (t.kind === "film" && !key && t.tmdbId) return (await searchWikidata(`haswbstatement:P4947=${t.tmdbId}`, signal))[0] ?? null;
   return null;
 }

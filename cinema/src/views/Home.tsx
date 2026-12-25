@@ -74,7 +74,7 @@ export default function Home() {
   return (
     <div className="home">
       <OpenAir title={tonight} name={prefs.displayName} note={note} onNext={(pool.length || (going ? 0 : again.length)) > 1 ? () => setSeed((n) => n + 1) : undefined} />
-      {!titles.length && <Empty plant="palm" title="La première séance vous attend"><p>Cherchez un film ou une série, ou reprenez tout ce que vous avez déjà noté ailleurs.</p><div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un titre</Button><a className="btn btn-plain" href="#/echanges">Importer de Letterboxd ou Bingers</a></div></Empty>}
+      {!titles.length && <Empty plant="palm" title="La première séance vous attend"><p>Cherchez un film ou une série.</p><div className="row"><Button kind="primary" icon="plus" onClick={() => openAdd()}>Ajouter un titre</Button></div></Empty>}
       {d.going.length > 0 && (
         <section><header className="section-head"><h2>Reprendre</h2><a href="#/series">Mes séries</a></header>
           <ul className="up-nexts">{d.going.map(({ t }) => <EpisodeRow key={t.id} title={t} />)}</ul></section>

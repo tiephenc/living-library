@@ -2,7 +2,7 @@
 import type { Entity } from "../../../src/domain/types";
 import type { ScreenList, ScreenNote, ScreenPreferences, Title, Viewing, WatchStatus } from "../../../src/domain/screen";
 import { colorFor } from "../../../src/domain/dimensions";
-import { hash, isoDate, normalize, uid } from "../../../src/domain/text";
+import { isoDate, uid } from "../../../src/domain/text";
 import { change, remove } from "../../../src/data/actions";
 import { local } from "../../../src/data/db";
 import { airedEpisodes, parseSeen, seenEntry, statusFromSeen } from "../domain/logic";
@@ -26,19 +26,19 @@ export async function addTitle(d: TitleInput): Promise<string> {
   return id;
 }
 
-/** Ce que les autres services suivent : le modifier ici rend la fiche à renvoyer. */
-const SHARED = ["status", "rating", "favorite", "seen"];
-export const updateTitle = (id: string, patch: Partial<Data<Title>>, base?: Record<string, unknown>) =>
-  change("screenTitles", id, SHARED.some((k) => k in patch) && !("known" in patch) ? { ...patch, known: [] } : patch, base);
+export const updateTitle = (id: string, patch: Partial<Data<Title>>, base?: Record<string, unknown>) => change("screenTitles", id, patch, base);
+/** À la corbeille : la fiche disparaît partout, avec son journal, et revient telle quelle si on la remet. */
+export async function trashTitles(ids: string[], at: number | null = Date.now()) { for (const id of ids) await updateTitle(id, { trashedAt: at }); }
+export const untrashTitles = (ids: string[]) => trashTitles(ids, null);
 
 const viewingsOf = async (titleId: string) => (await local().entity("viewings").where("titleId").equals(titleId).toArray()).filter((v) => !v.deleted)
   .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.createdAt - a.createdAt);
 
-/** La note d'un film vaut aussi pour son dernier visionnage, comme sur Letterboxd. */
+/** La note d'un film vaut aussi pour son dernier visionnage. */
 export async function rate(t: Title, rating: number | null) {
   await updateTitle(t.id, { rating });
   const last = t.kind === "film" ? (await viewingsOf(t.id))[0] : undefined;
-  if (last) await change("viewings", last.id, { rating, known: [] });
+  if (last) await change("viewings", last.id, { rating });
 }
 
 export async function setStatus(t: Title, status: WatchStatus) {
@@ -68,15 +68,9 @@ export async function ensureSeen(t: Title, s: number, e: number, date: string | 
   if (!now.seen.some((x) => { const p = parseSeen(x); return p.s === s && p.e === e; })) await markSeen(now, [[s, e]], true, date);
 }
 
-/** Identifiant stable d'un visionnage venu de Letterboxd : le fichier et le flux RSS désignent la même entrée. */
-export const letterboxdId = (title: string, year: number | null, date: string | null) => {
-  const k = `${normalize(title)}|${year ?? ""}|${date ?? ""}`;
-  return `lb-${hash(k).toString(36)}${hash([...k].reverse().join("")).toString(36)}`;
-};
-
 export async function saveViewing(d: Partial<Data<Viewing>> & { titleId: string }, id = uid()) {
   const db = local(), exists = await db.entity("viewings").get(id);
-  await change("viewings", id, exists ? { ...d, known: d.known ?? [] } : viewingDefaults(d));
+  await change("viewings", id, exists ? d : viewingDefaults(d));
   const t = await db.entity("screenTitles").get(d.titleId);
   if (!t) return id;
   const latest = (await viewingsOf(d.titleId))[0]?.id === id;
@@ -86,13 +80,7 @@ export async function saveViewing(d: Partial<Data<Viewing>> & { titleId: string 
   if (Object.keys(patch).length) await updateTitle(t.id, patch);
   return id;
 }
-export async function deleteViewing(v: Viewing) {
-  await remove("viewings", v.id);
-  const t = await local().entity("screenTitles").get(v.titleId);
-  // Toujours présent sur Letterboxd, ce visionnage ne doit pas revenir par le flux RSS.
-  const twin = t?.kind === "film" ? letterboxdId(t.title, t.year, v.date) : v.id;
-  if (twin !== v.id) await change("viewings", twin, { deleted: true });
-}
+export const deleteViewing = (v: Viewing) => remove("viewings", v.id);
 /** Suppression définitive d'une fiche et de tout ce qui lui est rattaché. */
 export async function purgeTitle(id: string) {
   const db = local();
@@ -117,7 +105,7 @@ export async function saveNote(d: Partial<Data<ScreenNote>> & { titleId: string 
   return id;
 }
 
-export const DEFAULT_PREFS: Data<ScreenPreferences> = { displayName: null, theme: "auto", motion: "auto", sort: "added", dir: "desc", yearlyGoal: null, tmdbKey: null, letterboxdUser: null, topFilms: [] };
+export const DEFAULT_PREFS: Data<ScreenPreferences> = { displayName: null, theme: "auto", motion: "auto", sort: "added", dir: "desc", yearlyGoal: null, tmdbKey: null, topFilms: [] };
 export const savePrefs = (p: Partial<Data<ScreenPreferences>>) => change("screenPreferences", "main", p);
 
 export { bulkAdd } from "../../../src/data/bulk";

@@ -24,7 +24,6 @@ const MORE: { page: string; icon: IconName; label: string }[] = [
   { page: "classements", icon: "ranking", label: "Classements" },
   { page: "carnet", icon: "notebook", label: "Carnet" },
   { page: "statistiques", icon: "chart", label: "Statistiques" },
-  { page: "echanges", icon: "link", label: "Letterboxd et Bingers" },
   { page: "reglages", icon: "settings", label: "Réglages" },
 ];
 

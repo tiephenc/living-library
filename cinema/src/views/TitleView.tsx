@@ -17,6 +17,7 @@ import { Poster } from "../ui/poster";
 import { useSeason } from "./EpisodeSheet";
 import { DiscChips } from "./DiscShelf";
 import { FoundTile } from "./FoundTile";
+import { discard } from "./Removing";
 import { ViewingForm } from "./ViewingForm";
 
 const statuses = (t: Title): WatchStatus[] => (t.kind === "film" ? ["watchlist", "watched", "abandoned"] : ["watchlist", "watching", "watched", "paused", "abandoned"]);
@@ -62,7 +63,6 @@ export default function TitleView({ id }: { id: string }) {
   };
   const facts = ([[t.kind === "film" ? "Réalisation" : "Création", t.people.length && <People names={t.people} />], ["Avec", t.cast.length && <People names={t.cast} />], ...(credits?.crew ?? []).filter((c) => !/Réalisation|Création/.test(c.role!)).slice(0, 4).map((c) => [c.role!, <People names={[c.name]} />] as [string, React.ReactNode]), ["Note du public", credits?.vote && `${formatRating(Math.round(credits.vote.mean * 10) / 10)} sur 5, ${plural(credits.vote.count, "avis", "avis")} (TMDB)`], ["Titre original", t.originalTitle], ["Sortie", t.year], ["Durée", t.runtime && `${duration(t.runtime)}${t.kind === "series" ? " par épisode" : ""}`], ["Pays", t.country], ["Genres", t.genres.join(", ")]] as [string, React.ReactNode][]).filter(([, v]) => v);
   const links = [
-    t.kind === "film" && (t.tmdbId || t.imdbId) && ["Letterboxd", t.tmdbId ? `https://letterboxd.com/tmdb/${t.tmdbId}` : `https://letterboxd.com/imdb/${t.imdbId}`],
     t.imdbId && ["IMDb", `https://www.imdb.com/title/${t.imdbId}/`], t.tmdbId && ["TMDB", `https://www.themoviedb.org/${t.kind === "film" ? "movie" : "tv"}/${t.tmdbId}`], t.tvmazeId && ["TVmaze", `https://www.tvmaze.com/shows/${t.tvmazeId}`],
   ].filter((x): x is [string, string] => !!x);
 
@@ -73,7 +73,7 @@ export default function TitleView({ id }: { id: string }) {
         <span className="topbar-group glass">
           <IconButton icon="heart" filled={t.favorite} className={t.favorite ? "is-favorite" : ""} aria-pressed={t.favorite} label={t.favorite ? "Retirer des coups de cœur" : "Coup de cœur"} onClick={() => void updateTitle(id, { favorite: !t.favorite })} />
           <IconButton icon="edit" label="Modifier la fiche" onClick={() => setEditing(true)} />
-          <IconButton icon="trash" label="Mettre à la corbeille" onClick={async () => { await updateTitle(id, { trashedAt: Date.now() }); go("collection"); toast(`« ${t.title} » est à la corbeille`, { label: "Annuler", run: () => void updateTitle(id, { trashedAt: null }) }); }} />
+          <IconButton icon="trash" label="Supprimer de la collection" onClick={async () => { await discard([t], toast); go("collection"); }} />
         </span>
       </div>
       <header className="book-hero title-hero">

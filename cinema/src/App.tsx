@@ -4,11 +4,9 @@ import { firebase, isConfigured } from "../../src/data/firebase";
 import { Button, Sheet } from "../../src/ui/kit";
 import { go, useRoute } from "../../src/ui/router";
 import { useEngine, type Toast } from "../../src/ui/store";
-import { plural } from "../../src/domain/text";
 import AuthView, { NotConfigured } from "../../src/views/AuthView";
 import { UpdateNotice } from "../../src/views/UpdateNotice";
 import { CINEMA } from "./data/space";
-import { syncFeed } from "./data/feed";
 import { incomplete, refreshAll, stale } from "./data/refresh";
 import { Context, useCinemaData, type AddOptions, type CinemaState } from "./store";
 import { Mark } from "../../src/ui/mark";
@@ -25,8 +23,8 @@ import { Shell } from "./views/Shell";
 import TitleView from "./views/TitleView";
 import Watchlists from "./views/Watchlists";
 
-const pages = { Series: () => import("./views/Series"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"), Stats: () => import("./views/Stats"), Exchange: () => import("./views/Exchange"), Settings: () => import("./views/Settings"), Person: () => import("./views/PersonView"), Profile: () => import("./views/Profile"), Discover: () => import("./views/Discover") };
-const Series = lazy(pages.Series), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook), Stats = lazy(pages.Stats), Exchange = lazy(pages.Exchange), Settings = lazy(pages.Settings), PersonView = lazy(pages.Person), Profile = lazy(pages.Profile), Discover = lazy(pages.Discover);
+const pages = { Series: () => import("./views/Series"), Journal: () => import("./views/Journal"), Rankings: () => import("./views/Rankings"), Notebook: () => import("./views/Notebook"), Stats: () => import("./views/Stats"), Settings: () => import("./views/Settings"), Person: () => import("./views/PersonView"), Profile: () => import("./views/Profile"), Discover: () => import("./views/Discover") };
+const Series = lazy(pages.Series), Journal = lazy(pages.Journal), Rankings = lazy(pages.Rankings), Notebook = lazy(pages.Notebook), Stats = lazy(pages.Stats), Settings = lazy(pages.Settings), PersonView = lazy(pages.Person), Profile = lazy(pages.Profile), Discover = lazy(pages.Discover);
 
 const Splash = ({ text = "La lumière baisse…" }) => <div className="splash"><Mark size={56} /><p className="aside">{text}</p></div>;
 const BRAND = { mark: <Mark size={46} />, name: <>The Living<br />Cinema</>, enter: "Entrer dans la salle", found: "Ouvrir votre cinéma" };
@@ -64,8 +62,8 @@ function CinemaApp({ uid, email }: { uid: string; email: string }) {
     go("accueil", { replace: true });
   }, [ready, route.path]);
 
-  // Une fois la collection à jour : nouveautés Letterboxd, puis quelques fiches à compléter ou à rafraîchir.
-  const synced = data?.status.state === "synced", user = data?.prefs.letterboxdUser, latest = useRef(data);
+  // Une fois la collection à jour : quelques fiches à compléter ou à rafraîchir.
+  const synced = data?.status.state === "synced", latest = useRef(data);
   latest.current = data;
   useEffect(() => {
     if (!synced) return;
@@ -74,19 +72,18 @@ function CinemaApp({ uid, email }: { uid: string; email: string }) {
     const run = async () => {
       if (Date.now() - last < 15 * 60_000 || !navigator.onLine) return;
       last = Date.now();
-      if (user) await syncFeed(user).then((n) => { if (n && !c.signal.aborted) showToast(`Letterboxd : ${plural(n, "visionnage ajouté", "visionnages ajoutés")}`); }).catch(() => {});
       await new Promise((r) => setTimeout(r, 1500));
       const now = latest.current;
       if (!now || c.signal.aborted) return;
       const fresh = now.titles.filter((t) => t.refreshedAt === null);
-      // Au-delà d'un petit nombre, c'est un import : il se complète depuis la page des échanges, avec sa progression.
+      // Au-delà d'un petit nombre, c'est une restauration : elle se complète depuis les réglages, avec sa progression.
       await refreshAll([...(fresh.length <= 25 ? fresh.filter((t) => incomplete(t, now.prefs.tmdbKey)) : []), ...now.titles.filter((t) => t.refreshedAt !== null && stale(t)).slice(0, 20)], now.prefs.tmdbKey, c.signal, () => {}).catch(() => {});
     };
     const visible = () => { if (document.visibilityState === "visible") void run(); };
     void run();
     document.addEventListener("visibilitychange", visible);
     return () => { c.abort(); document.removeEventListener("visibilitychange", visible); };
-  }, [synced, user]);
+  }, [synced]);
 
   const value = useMemo<CinemaState | null>(() => (data ? { uid, email, engine, ...data, toast: showToast, confirm, openAdd, quick, openEpisode, preview } : null), [data, uid, email, engine, showToast, confirm, openAdd, openEpisode]);
   const theme = data?.prefs.theme, motion = data?.prefs.motion;
@@ -98,7 +95,7 @@ function CinemaApp({ uid, email }: { uid: string; email: string }) {
     : <Splash text={navigator.onLine ? "Votre collection arrive sur cet appareil…" : "Première ouverture : une connexion est nécessaire."} />;
   const views: Record<string, () => React.ReactNode> = {
     accueil: () => <Home />, collection: () => <Collection key={route.path} />, titre: () => <TitleView key={route.id} id={route.id} />, watchlists: () => <Watchlists />, liste: () => <Watchlists listId={route.id} />,
-    series: () => <Series />, journal: () => <Journal />, classements: () => <Rankings />, carnet: () => <Notebook />, statistiques: () => <Stats year={Number(route.id) || null} />, decouvrir: () => <Discover />, echanges: () => <Exchange />, profil: () => <Profile />, personne: () => <PersonView key={route.id} who={route.id} />, reglages: () => <Settings />,
+    series: () => <Series />, journal: () => <Journal />, classements: () => <Rankings />, carnet: () => <Notebook />, statistiques: () => <Stats year={Number(route.id) || null} />, decouvrir: () => <Discover />, profil: () => <Profile />, personne: () => <PersonView key={route.id} who={route.id} />, reglages: () => <Settings />,
   };
   return (
     <Context.Provider value={value}>

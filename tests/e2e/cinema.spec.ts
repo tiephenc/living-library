@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { addFound, catalogs, cinema, importLetterboxd, inspect, setKey } from "./cinema.helpers";
+import { addFound, catalogs, cinema, inspect, seed, setKey } from "./cinema.helpers";
 import { addManual, device, go, newEmail, openBook, synced } from "./helpers";
 
 const open = async (page: Page, title: string) => {
@@ -34,7 +33,7 @@ test("même compte que la bibliothèque, livre relié dans les deux sens", async
   expect(errors).toEqual([]);
 });
 
-test("film : watchlist, visionnage, critique, note, export Letterboxd", async ({ browser }) => {
+test("film : watchlist, visionnage, critique, note", async ({ browser }) => {
   const { page, errors } = await cinema(browser, newEmail(), "up");
   await setKey(page);
   await addFound(page, "Stalker", "Stalker"); await open(page, "Stalker");
@@ -48,12 +47,6 @@ test("film : watchlist, visionnage, critique, note, export Letterboxd", async ({
   await expect(page.getByText("La Zone, et l’eau partout.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Vu", exact: true })).toHaveAttribute("aria-pressed", "true");
   await go(page, "journal"); await expect(page.getByText("Stalker").first()).toBeVisible();
-  await go(page, "echanges");
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Préparer 1 nouveauté" }).first().click()]);
-  const csv = readFileSync(await file.path(), "utf8");
-  expect(csv).toContain("tmdbID,imdbID,Title"); expect(csv).toMatch(/1398,tt001398,Stalker,1979,Andreï Tarkovski,5,\d{4}-\d\d-\d\d/);
-  await page.getByRole("button", { name: "C’est importé" }).click();
-  await expect(page.getByRole("button", { name: "Rien de nouveau à envoyer" })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -76,14 +69,13 @@ test("série : épisodes, reprise, calendrier, et deux appareils qui cochent hor
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
-test("Letterboxd : import complet, deux fois, puis tirage du soir", async ({ browser }) => {
+test("sauvegarde restaurée, fiches complétées, puis tirage du soir", async ({ browser }) => {
   const { page, errors } = await cinema(browser, newEmail(), "up");
-  await setKey(page); await importLetterboxd(page); await synced(page);
+  await setKey(page); await seed(page); await synced(page);
   await go(page, "watchlists"); await page.getByRole("button", { name: "Que voir ce soir ?" }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { level: 3 })).toBeVisible();
   await page.keyboard.press("Escape");
   await go(page, "classements"); await expect(page.locator("main").getByText("Ran").first()).toBeVisible();
-  await go(page, "echanges"); await expect(page.getByRole("button", { name: "Rien de nouveau à envoyer" })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -109,7 +101,7 @@ test("épisode : résumé, note, critique, puis suivi de la série", async ({ br
 
 test("film : actions rapides, profil, calendrier et filmographie", async ({ browser }) => {
   const { page, errors } = await cinema(browser, newEmail(), "up");
-  await setKey(page); await importLetterboxd(page);
+  await setKey(page); await seed(page);
   await go(page, "collection"); await page.getByRole("button", { name: "Actions pour Stalker" }).click();
   const d = page.getByRole("dialog");
   await d.getByRole("button", { name: "J’aime" }).click(); await expect(d.getByRole("button", { name: "J’aime" })).toHaveAttribute("aria-pressed", "true");
@@ -131,7 +123,7 @@ test("film : actions rapides, profil, calendrier et filmographie", async ({ brow
 
 test("étagère à DVD : ranger, retrouver sur un autre appareil", async ({ browser }) => {
   const email = newEmail(), { page, errors } = await cinema(browser, email, "up");
-  await setKey(page); await importLetterboxd(page); await go(page, "collection");
+  await setKey(page); await seed(page); await go(page, "collection");
   await page.getByRole("radio", { name: "Étagère à DVD" }).click(); await expect(page.locator(".case")).toHaveCount(8);
   await page.getByRole("button", { name: "Ranger des disques" }).click();
   const d = page.getByRole("dialog"); await d.getByRole("button", { name: /^Ran/ }).click();
@@ -143,15 +135,37 @@ test("étagère à DVD : ranger, retrouver sur un autre appareil", async ({ brow
   expect([...errors, ...b.errors]).toEqual([]);
 });
 
+test("supprimer : plusieurs disques depuis l’étagère, un titre depuis les actions rapides, et l’annulation", async ({ browser }) => {
+  const email = newEmail(), { page, errors } = await cinema(browser, email, "up", { viewport: devices["iPhone 15"].viewport, hasTouch: true, isMobile: true });
+  await setKey(page); await seed(page); await go(page, "collection"); await page.getByRole("radio", { name: "Étagère à DVD" }).click(); await expect(page.locator(".case")).toHaveCount(8);
+  const d = page.getByRole("dialog"), remove = async (...names: RegExp[]) => {
+    await page.getByRole("button", { name: "Supprimer des titres" }).click(); await expect(d.getByRole("button", { name: "Supprimer", exact: true })).toBeDisabled();
+    for (const name of names) await d.getByRole("button", { name }).click();
+  };
+  await remove(/^Ran/, /^Dune/);
+  if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/supprimer.png` });
+  await d.getByRole("button", { name: "Supprimer 2 titres" }).click(); await expect(page.locator(".case")).toHaveCount(6);
+  await page.getByRole("button", { name: "Annuler" }).click(); await expect(page.locator(".case")).toHaveCount(8);
+  await remove(/^Vertigo/); await d.getByRole("button", { name: "Supprimer 1 titre" }).click(); await expect(page.locator(".case")).toHaveCount(7);
+  if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/etagere.png` });
+  await page.getByRole("radio", { name: "Affiches" }).click(); await page.getByRole("button", { name: "Actions pour Playtime" }).click();
+  await d.getByRole("button", { name: "Supprimer de la collection" }).click(); await expect(page.getByRole("button", { name: "Actions pour Playtime" })).toHaveCount(0);
+  await synced(page);
+  const b = await cinema(browser, email, "in"); await synced(b.page); await go(b.page, "collection"); await expect(b.page.locator(".tile")).toHaveCount(6);
+  await go(b.page, "reglages"); await b.page.locator(".trash li", { hasText: "Vertigo" }).getByRole("button", { name: "Remettre" }).click();
+  await go(b.page, "collection"); await expect(b.page.locator(".tile")).toHaveCount(7);
+  expect([...errors, ...b.errors]).toEqual([]);
+});
+
 for (const theme of ["Jour", "Nuit"]) test(`cinéma : accessibilité (WCAG AA) et mise en page, ${theme}`, async ({ browser }) => {
   test.setTimeout(150_000);
   const { page } = await cinema(browser, newEmail(), "up", { reducedMotion: "reduce", ...(theme === "Jour" ? {} : { viewport: devices["iPhone 15"].viewport, hasTouch: true, isMobile: true }) });
-  await setKey(page); await importLetterboxd(page); await addFound(page, "Dark", "Dark"); await page.waitForTimeout(500);
+  await setKey(page); await seed(page); await addFound(page, "Dark", "Dark"); await page.waitForTimeout(500);
   await go(page, "reglages"); await page.getByRole("radio", { name: theme }).click();
   await open(page, "Dark"); await expect(page.getByRole("checkbox").first()).toBeVisible(); await page.getByRole("checkbox").first().click();
   const dark = await page.evaluate(() => location.hash.slice(2)); await open(page, "Ran"); const ran = await page.evaluate(() => location.hash.slice(2));
   const found: string[] = [];
-  for (const p of ["accueil", "collection", "watchlists", "series", "journal", "classements", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "echanges", "reglages", "profil", "personne/Akira%20Kurosawa", ran, dark]) {
+  for (const p of ["accueil", "collection", "watchlists", "series", "journal", "classements", "carnet", "statistiques", `statistiques/${new Date().getFullYear()}`, "reglages", "profil", "personne/Akira%20Kurosawa", ran, dark]) {
     await go(page, p); await page.waitForTimeout(400);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     found.push(...r.violations.map((v) => `${p} : ${v.id}, ${v.nodes.length} élément(s), ex. ${v.nodes[0]!.target} ${v.nodes[0]!.any[0]?.message ?? v.nodes[0]!.failureSummary}`));

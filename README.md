@@ -139,36 +139,21 @@ Adresse : <https://tiephenc.github.io/living-library/cinema/>. Même compte et m
 
 1. **Règles Firestore** : republiez le contenu de [`firestore.rules`](firestore.rules) dans la console. Sans cela, le cinéma reste sur l'appareil et signale un refus du serveur.
 2. **Clé TMDB** (facultative, gratuite, sans carte) : compte sur <https://www.themoviedb.org>, puis Paramètres > API > usage personnel. À coller dans **Réglages > Catalogue** ; elle suit vos appareils. Sans clé, les séries viennent de TVmaze et les films de Wikidata, avec peu d'affiches de films.
-3. **Letterboxd** : dans **Letterboxd et Bingers**, écrivez votre pseudo pour relier le journal, puis importez une fois l'export complet de Letterboxd.
 
 ### Ce qu'on y fait
 
 - **Séries** : « À regarder » (à suivre, délaissées depuis un mois, pas commencées), « À venir » (calendrier des diffusions), et une fiche par épisode avec image, résumé, note et critique.
 - **Films** : les trois points d'une affiche, ou un appui long, ouvrent les actions rapides : vu, j'aime, à voir, étoiles, consigner, listes.
 - **Étagère à DVD** : dans la collection, l'icône d'étagère remplace les affiches par des boîtiers. « Ranger » indique les DVD, Blu-ray et 4K que vous possédez.
+- **Supprimer** : le bouton de la collection et de l'étagère retire plusieurs titres d'un coup ; les actions rapides et la fiche, un seul. Tout passe par la corbeille des réglages.
 - **Profil** : quatre films, chiffres, répartition des notes, temps passé. **Journal** : liste, calendrier d'affiches, critiques.
 - **Cinéastes et interprètes** : filmographie avec la part déjà vue. Elle demande la clé TMDB, comme la distribution des films, la note du public et la bande-annonce (un lien vers YouTube).
-
-### Ce qui circule
-
-| Sens | Comment |
-|---|---|
-| Letterboxd vers le site | Automatique, environ une fois par heure : films consignés, notes, critiques, coups de cœur. Watchlist et listes : par l'export .zip. |
-| Le site vers Letterboxd | Un CSV des seules nouveautés, à déposer sur letterboxd.com/import. Letterboxd n'ouvre pas son API aux projets personnels. |
-| Bingers vers le site | L'export .zip de Bingers. |
-| Le site vers Bingers | Un .zip au format Trakt, à déposer sur bingers.app/import. L'API de Bingers demande un abonnement payant : elle n'est pas utilisée. |
-
-Le champ `known` d'une fiche ou d'un visionnage liste les services qui connaissent déjà l'information. Une modification faite ici le vide : seules les nouveautés sont exportées.
-
-### Le relevé Letterboxd
-
-`.github/workflows/letterboxd.yml` lit chaque heure le flux RSS public et l'écrit sur la branche `donnees-letterboxd`. Le pseudo vient de la variable Actions `LETTERBOXD_USER`, sinon du fichier. Ces données sont déjà publiques sur Letterboxd, et le deviennent aussi dans ce dépôt. GitHub suspend les tâches planifiées après 60 jours sans activité dans le dépôt : onglet **Actions**, puis réactiver.
 
 ### Données et développement
 
 Sous `users/{uid}/` : `screenTitles`, `viewings`, `screenLists`, `screenNotes`, `screenPreferences/main`, `screenConflicts`. Types dans [`src/domain/screen.ts`](src/domain/screen.ts). En local : `npm run emulators`, puis `npm run dev:cinema` et l'adresse `/cinema/`.
 
-La note ou la critique d'un épisode est un `viewing` avec `season` et `episode`. Elle reste ici : ni l'export Letterboxd ni l'archive pour Bingers ne la contiennent.
+La note ou la critique d'un épisode est un `viewing` avec `season` et `episode`. Le champ `known`, exigé par les règles Firestore, vient d'anciens échanges avec d'autres services : il ne sert plus.
 
 Le logo des applications vient d'un seul tracé, [`src/ui/emblem.mjs`](src/ui/emblem.mjs). Après l'avoir modifié : `node scripts/icons.mjs`.
 

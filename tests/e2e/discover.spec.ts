@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { cinema, importLetterboxd, inspect, setKey } from "./cinema.helpers";
+import { cinema, inspect, seed, setKey } from "./cinema.helpers";
 import { music, restoreRecords } from "./music.helpers";
 import { device, go, newEmail, restoreSample, table } from "./helpers";
 
@@ -79,12 +79,15 @@ test("bibliothèque : idées selon les notes, ajout, refus, et rangée d’accue
 
 test("cinéma : sorties, titres voisins, et les livres aimés entrent en compte", async ({ browser }) => {
   const { page, errors } = await cinema(browser, newEmail(), "up");
-  await setKey(page); await importLetterboxd(page);
+  await setKey(page); await seed(page);
+  // Un titre supprimé ne doit pas revenir en suggestion.
+  await go(page, "collection"); await page.getByRole("button", { name: "Actions pour Stalker" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Supprimer de la collection" }).click();
   await go(page, "decouvrir");
   const idea = page.locator(".idea").filter({ has: page.getByText("Dune, troisième partie", { exact: true }) });
   await expect(idea).toBeVisible({ timeout: 40_000 });
   await expect(page.getByRole("heading", { name: "Sorties récentes" })).toBeVisible();
-  // Tout le reste du catalogue de test est déjà dans la collection importée.
+  // Tout le reste du catalogue de test est déjà dans la collection, ou à la corbeille.
   await expect(page.locator(".idea", { hasText: "Stalker" })).toHaveCount(0);
   await shot(page, "cinema-decouvrir");
   await idea.click();

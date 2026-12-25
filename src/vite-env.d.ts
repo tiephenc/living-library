@@ -6,7 +6,6 @@ interface ImportMetaEnv {
   readonly VITE_EMULATOR?: string;
 }
 interface ImportMetaEnv {
-  /** The Living Cinema : clé TMDB du site (facultative) et adresse du journal Letterboxd préparé par GitHub Actions. */
+  /** The Living Cinema : clé TMDB du site (facultative). */
   readonly VITE_TMDB_KEY?: string;
-  readonly VITE_LETTERBOXD_FEED?: string;
 }

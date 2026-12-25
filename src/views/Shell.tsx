@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../ui/icons";
 import { IconButton, Sheet, useDesktop } from "../ui/kit";
 import { Plant } from "../ui/flora";
 import { Mark } from "../ui/mark";
+import { SyncProblem } from "./RulesNotice";
 import { go, useRoute } from "../ui/router";
 import { useApp } from "../ui/store";
 
@@ -45,7 +46,7 @@ export function SyncMark({ status, compact }: { status: SyncStatus; compact?: bo
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { openAdd, lib, conflicts, status } = useApp();
+  const { openAdd, lib, conflicts, status, engine } = useApp();
   const route = useRoute();
   const desktop = useDesktop();
   const [menu, setMenu] = useState(false);
@@ -67,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {conflicts.length > 0 && route.page !== "reglages" && (
         <a className="banner" href="#/reglages?section=conflits"><Icon name="alert" size={18} />{plural(conflicts.length, "modification")} {conflicts.length > 1 ? "existent" : "existe"} en deux versions. Choisir</a>
       )}
-      {status.state === "error" && status.message && <p className="banner banner-error" role="alert"><Icon name="alert" size={18} />{status.message}</p>}
+      <SyncProblem status={status} engine={engine} />
     </>
   );
 

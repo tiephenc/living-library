@@ -117,15 +117,3 @@ export function Specimen({ name, size = 120, className }: { name: PlantName; siz
     </svg>
   );
 }
-
-/** Marque : une feuille née d'un livre ouvert. */
-export function Mark({ size = 34 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M24 41C19 37 12 36 5 37V17c7-1 14 0 19 4 5-4 12-5 19-4v20c-7-1-14 0-19 4Z" />
-      <path d="M24 41V14" />
-      <path d="M24 21C16 17 16 8 24 3c8 5 8 14 0 18Z" fill="currentColor" stroke="none" />
-      <path d="M11 24c3 0 6 .6 8 1.8M11 30c3 0 6 .6 8 1.8M37 24c-3 0-6 .6-8 1.8M37 30c-3 0-6 .6-8 1.8" strokeWidth="1.3" />
-    </svg>
-  );
-}

@@ -6,6 +6,7 @@ import { IconButton, Sheet, useDesktop } from "../../../src/ui/kit";
 import { Plant } from "../../../src/ui/flora";
 import { Mark } from "../../../src/ui/mark";
 import { go, useRoute } from "../../../src/ui/router";
+import { SyncProblem } from "../../../src/views/RulesNotice";
 import { SyncMark } from "../../../src/views/Shell";
 import { useMusic } from "../store";
 
@@ -25,7 +26,7 @@ const MORE: { page: string; icon: IconName; label: string; also?: string[] }[] =
 const TWINS: { href: string; icon: IconName; name: string }[] = [{ href: APPS.library, icon: "books", name: "The Living Library" }, { href: APPS.cinema, icon: "film", name: "The Living Cinema" }];
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { openAdd, lists, conflicts, status } = useMusic();
+  const { openAdd, lists, conflicts, status, engine } = useMusic();
   const route = useRoute(), desktop = useDesktop();
   const [menu, setMenu] = useState(false);
   const current = (n: { page: string; also?: string[] }) => (n.page === route.page || n.also?.includes(route.page) ? "page" : undefined);
@@ -43,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const body = (
     <main className="main" id="contenu">
       {conflicts.length > 0 && route.page !== "reglages" && <a className="banner" href="#/reglages?section=conflits"><Icon name="alert" size={18} />{plural(conflicts.length, "modification")} {conflicts.length > 1 ? "existent" : "existe"} en deux versions. Choisir</a>}
-      {status.state === "error" && status.message && <p className="banner banner-error" role="alert"><Icon name="alert" size={18} />{status.message}</p>}
+      <SyncProblem status={status} engine={engine} />
       <div key={route.page + route.id} className="view">{children}</div>
     </main>
   );

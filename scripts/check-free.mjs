@@ -11,7 +11,7 @@ const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 const PAID = /^(firebase-functions|firebase-admin|@google-cloud\/|stripe|@sentry\/|algoliasearch|cloudinary|aws-sdk|@aws-sdk\/|three|@react-three\/)/;
 for (const d of deps) if (PAID.test(d)) problems.push(`dépendance interdite : ${d}`);
 
-for (const f of [...walk("src"), ...walk("cinema"), "index.html"]) {
+for (const f of [...walk("src"), ...walk("cinema"), ...walk("music"), "index.html"]) {
   const s = readFileSync(f, "utf8");
   for (const m of s.matchAll(/firebase\/(storage|functions|ai|app-check|data-connect|remote-config|messaging|analytics|performance|vertexai)\b/g)) problems.push(`${f} importe firebase/${m[1]}`);
   if (/PhoneAuthProvider|signInWithPhoneNumber|RecaptchaVerifier/.test(s)) problems.push(`${f} utilise la connexion par SMS`);
@@ -28,7 +28,7 @@ for (const f of files) {
 }
 
 // Dans l'application construite, seuls ces services distants peuvent être contactés.
-const ALLOWED = /(^|\.)(googleapis\.com|firebaseapp\.com|firebaseio\.com|google\.com|gstatic\.com|firebase\.com|openlibrary\.org|inventaire\.io|catalogue\.bnf\.fr|github\.io|themoviedb\.org|tmdb\.org|tvmaze\.com|wikidata\.org|commons\.wikimedia\.org|imdb\.com|youtube\.com|raw\.githubusercontent\.com|github\.com|w3\.org|react\.dev|localhost|dexie\.org|example\.(com|org)|bit\.ly|goo\.gle|goo\.gl|mozilla\.org|zxing\.org|stackoverflow\.com|tinyurl\.com)$/;
+const ALLOWED = /(^|\.)(googleapis\.com|firebaseapp\.com|firebaseio\.com|google\.com|gstatic\.com|firebase\.com|openlibrary\.org|inventaire\.io|catalogue\.bnf\.fr|github\.io|themoviedb\.org|tmdb\.org|tvmaze\.com|wikidata\.org|commons\.wikimedia\.org|imdb\.com|youtube\.com|musicbrainz\.org|coverartarchive\.org|discogs\.com|raw\.githubusercontent\.com|github\.com|w3\.org|react\.dev|localhost|dexie\.org|example\.(com|org)|bit\.ly|goo\.gle|goo\.gl|mozilla\.org|zxing\.org|stackoverflow\.com|tinyurl\.com)$/;
 // Mentionné par une liste interne du SDK Firebase ; Analytics n'est ni installé ni appelé.
 const INERT = new Set(["www.googletagmanager.com"]);
 const hosts = new Set(walk("dist").filter((f) => f.endsWith(".js")).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map((m) => m[1].toLowerCase())));

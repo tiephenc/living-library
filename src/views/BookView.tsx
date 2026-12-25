@@ -6,6 +6,7 @@ import { authorsLabel, FORMAT_LABELS, formatDate, hash, isoDate, languageName, N
 import { change, dropIfEmpty, remove, restore, saveNote, saveQuote, saveReview, saveSession, setStatus, toggleInList, trashBook, untrashBook, updateBook } from "../data/actions";
 import { Cover } from "../ui/book";
 import { AutoText, Button, Chip, Datalist, Empty, Field, IconButton, RatingInput, Segmented, Sheet, Stars, useDesktop } from "../ui/kit";
+import { Heard } from "../ui/heard";
 import { Icon } from "../ui/icons";
 import { Plant, plantAt } from "../ui/flora";
 import { back, go, useRoute } from "../ui/router";
@@ -48,7 +49,7 @@ export function QuickPanel({ id, onClose }: { id: string; onClose: () => void })
 }
 
 export default function BookView({ id }: { id: string }) {
-  const { byId, trash, lib, toast } = useApp();
+  const { uid, byId, trash, lib, toast } = useApp();
   const route = useRoute();
   const desktop = useDesktop();
   const [editing, setEditing] = useState<false | "form" | "lookup">(false);
@@ -131,6 +132,7 @@ export default function BookView({ id }: { id: string }) {
             </div>
           </section>
           <OnScreen book={book} />
+          <Heard uid={uid} field="book" id={book.id} title={book.title} detail={book.authors[0]} />
           <section><h2>Fiche bibliographique</h2><dl className="facts-list">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
         </aside>
       </div>
